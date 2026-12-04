@@ -69,3 +69,50 @@ Before working in a Hexalith repository, locate, read, and follow
   baseline.
 - Keep repository-specific instructions in repository documentation or
   configuration, not in these universal entry points.
+
+<!-- bmad:context -->
+<!-- Verified 2026-12-04 against 0662a47. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+
+## Hexalith.Docs
+
+Cross-module documentation hub, rule catalog, module registry, and reusable templates for the Hexalith ecosystem. Built with GitHub-rendered Markdown and Python 3.12+ standard-library scripts (`unittest` tests), with 19 read-only direct submodules under `references/`. Planning artifacts, the architecture spine, and the launch ledger live in `_bmad-output/`.
+
+## Policy
+
+- Keep guides, specs, and examples simple, pragmatic, and infrastructure-agnostic via DAPR; direct readers to existing Hexalith modules (`EventStore`, `Memories`, `FrontComposer`, `McpCli`, etc.) instead of re-implementing capabilities they already provide.
+- Cite official DAPR documentation (`https://docs.dapr.io/`) and Microsoft Learn (`https://learn.microsoft.com/`) instead of duplicating upstream platform documentation.
+- Keep `Hexalith.Docs` scoped to cross-module guides, the standard, templates, and the registry; author module READMEs, `docs/development.md`, and `docs/operations.md` in the owning module repository, not here or under `references/`.
+- Never set `descriptionStatus` or `categoryStatus` to `confirmed`, or set `sonarKey`, in `docs/module-registry.json` — write `proposed` or `null` and leave confirmations to a maintainer commit.
+- Never link `_bmad-output/` or expose story, epic, FR IDs, secrets, or private exposure findings in public docs (`README.md`, `docs/`) or commit subjects/scopes; record public launch summaries only in `_bmad-output/implementation-artifacts/launch-ledger.md`.
+- Commitlint clarification: `Hexalith.Docs` has no local commitlint CLI configured yet, so do not block on the baseline's pinned-CLI check here; follow Conventional Commits (`docs:` for guide or migration work, `feat:`/`fix:`/`build:` as appropriate) and omit story, epic, and FR planning IDs from subjects and scopes.
+- Keep this `<!-- bmad:context -->` block byte-identical across `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` alongside the untouched Hexalith shared baseline above it (scoped exception to the universal-entry-point rule; amend AD-12 before enabling entry-point parity CI).
+
+## Where things are
+
+- Documentation standard and rule catalog (`D-*` IDs): `docs/documentation-standard.md`
+- 21-module registry (descriptions, categories, quickstarts, packages): `docs/module-registry.json`
+- System overview and newcomer trial protocol: `docs/overview.md`, `docs/stranger-test.md`
+- Authoring templates to copy into owning modules: `templates/`
+- Architecture decisions (`AD-1`–`AD-18`) and rollout status: `_bmad-output/planning-artifacts/architecture/architecture-docs-2026-11-11/ARCHITECTURE-SPINE.md`, `_bmad-output/implementation-artifacts/launch-ledger.md`
+
+## Running and verifying
+
+- Use Python 3.12 or later with the standard library only for all scripts in `scripts/` and `tools/` (overrides the stale 3.11 note in `docs/development.md`); invoke them via `python3 <path>`, not directly (files are non-executable).
+- CI (`.github/workflows/documentation.yml`) runs only offline `python3 scripts/validate_registry.py` and `python3 -m unittest discover -s scripts/tests`; run `python3 scripts/validate_registry.py --check-sources` locally after initializing all 19 direct submodules (`git -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init`) when changing registry paths or gitlinks.
+- Do not run `references/Hexalith.Builds/check.py` here (`Hexalith.Docs` is a `caller` repo with no `.github/hexalith-ci.json`); run `python3 references/Hexalith.Builds/Github/lib/docs_check.py --root <repo> --mode warn` for pilot README checks instead.
+- `python3 scripts/verify_published_readmes.py` requires live HTTPS access to `api.nuget.org` and covers only `Hexalith.Commons` and `Hexalith.PolymorphicSerializations`.
+
+## Conventions that differ from defaults
+
+- Use "business module" and "technical module" in public docs and registry entries, not "domain module".
+- Use absolute HTTPS URLs (not relative links) for cross-file links and images in READMEs so NuGet renders them; relative links are allowed inside `docs/`.
+- Format README package samples as consecutive `csharp` blocks followed directly by one `text` block of expected output; place prompt blocks after the `text` block, never directly after `csharp`.
+- Keep `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` with CRLF line endings; keep Markdown, JSON, and Python files under `docs/`, `templates/`, `scripts/`, and `tools/` with LF.
+
+## Known pitfalls
+
+- Do not copy `aspire run` from the stale `templates/quickstart-prompts.md` into module quickstarts — only `Hexalith.Platform` uses `aspire run`; module `"Run it"` blocks use `hexalith-module` + `Hexalith.McpCli`, and every quickstart prompt must open with `You are running a Hexalith quickstart.` (AD-10, AD-12).
+- Do not treat an empty `packages.ids` array (such as `Hexalith.BmadSkills`) as a confirmed non-publisher; treat unconfirmed empty inventories as pending until owner sign-off (AD-16).
+- Keep owner publication sign-off SHAs outside the candidate commit; recording a commit's own SHA inside it creates a new unapproved SHA.
+
+<!-- /bmad:context -->
