@@ -1,0 +1,272 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Pilot Commons"
+description = "The owner can run the Commons README samples against the same-source packages and verify every confirmed package at release.\n\nOriginal intent: As a new Commons consumer, I want to install the core package and run the example exactly as displayed.\n\nOwner: Commons maintainer\n\nAcceptance criteria\n\n- Run the root and core-package examples from the candidate README against the same-source package. Compare their output and inspect all mapped READMEs, including project-specific files. A type or namespace error fails the pilot.\n- Use the common migration criteria above. The November 20 baseline counted 12 packages, six length findings and two matching public READMEs. Reconcile the candidate inventory, resolve the findings or record an allowed exception for each and verify every public package at the intended release before recording pilot acceptance.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: FR-15, FR-16, FR-19, FR-57, common Level 1 criteria in the parent epic, AD-3, AD-9."
+verify = "Run the Commons README samples against the same-source packages and verify every confirmed package at release."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = ["1.2", "1.3", "2.1", "2.2"]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-1-pilot-commons"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Pilot PolymorphicSerializations"
+description = "The owner can run the serialization round trip and compare public README evidence for both packages.\n\nOriginal intent: As a consumer registering a polymorphic model, I want to see the documented type and value survive a round trip.\n\nOwner: PolymorphicSerializations maintainer\n\nAcceptance criteria\n\n- Run both displayed fences in a clean consumer and compare the output with the documented Volvo (Electric) result. Check live badge destinations and the README selected by each archive.\n- Apply the common migration criteria to the candidate inventory. The November 20 baseline counted two source-built packages, one length finding and zero matching public READMEs. Require both hosted fail-mode and public release evidence for pilot acceptance.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: FR-15, FR-19, FR-57, common Level 1 criteria in the parent epic, AD-3, AD-9."
+verify = "Run the serialization round trip and compare public README evidence for both packages."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = ["1.2", "1.3", "2.1", "2.2"]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-2-pilot-polymorphicserializations"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Migrate Docs"
+description = "The owner can after the visibility decision, verify Docs hub links signed out and run registry and profile checks.\n\nOriginal intent: As a reader choosing a module, I want “Start here” to take me to the overview and an accurate registry.\n\nOwner: Hexalith.Docs maintainer\n\nAcceptance criteria\n\n- After the security disposition and maintainer visibility decision, follow the overview, standard and inventory links signed out. Run the hub-profile check and registry check on the Docs commit. Record its SHA in subsequent evidence so the evidence commit can identify its predecessor.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-6, AD-15."
+verify = "After the visibility decision, verify Docs hub links signed out and run registry and profile checks."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-3-migrate-docs"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Migrate AI.Tools"
+description = "The owner can verify the shared rules resolve from all supported agent entry points.\n\nOriginal intent: As an agent user, I want the same rules to be discoverable from all three supported entry points.\n\nOwner: Hexalith.AI.Tools maintainer\n\nAcceptance criteria\n\n- In a fresh clone, follow each entry point to the topical rule file and confirm the catalog IDs resolve. Have the maintainer confirm the proposed tool quickstart, then demonstrate its first command if selected. Compare the canonical text against the revision used by Docs.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-12."
+verify = "Verify the shared rules resolve from all supported agent entry points."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-4-migrate-ai-tools"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Migrate Builds"
+description = "The owner can run the documented first command with the selected released Builds tool.\n\nOriginal intent: As a tool user, I want the first command in the README to work with the released tool.\n\nOwner: Hexalith.Builds maintainer\n\nAcceptance criteria\n\n- Run the confirmed tool quickstart. Verify the Evidence CLI and Module CLI READMEs against `Hexalith.Builds.Evidence.Cli` and `Hexalith.Builds.Module.Cli` in the next qualifying Builds release. Builds’ selector excludes docs, test and style changes. Record any forecast miss against FR-15 for owner disposition.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-11."
+verify = "Run the documented first command with the selected released Builds tool."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-5-migrate-builds"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Migrate CiCd"
+description = "The owner can follow the CI guide to an adopted module and verify the applicable caller instructions.\n\nOriginal intent: As a module maintainer, I want a working path from the CI guide to an adopted module’s configuration.\n\nOwner: Hexalith.CiCd maintainer\n\nAcceptance criteria\n\n- Follow “Start here” to the managed setup and delivery instructions, identify where a docs-mode change belongs, and verify its rendered value at a candidate revision. Check that CiCd runs the common checker in its own CI.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Follow the CI guide to an adopted module and verify the applicable caller instructions."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-6-migrate-cicd"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Migrate BmadSkills"
+description = "The owner can verify the supported distribution at the owner-approved revision before linking it.\n\nOriginal intent: As a workflow user, I want the installation instructions to match the distribution the owner supports.\n\nOwner: Hexalith.BmadSkills maintainer\n\nAcceptance criteria\n\n- Obtain the owner-approved external checkout and immutable revision. Confirm the proposed first tool command, test it in a fresh session, and complete the privacy review before linking. Keep the repository and its inventory pending if the owner has yet to confirm the source or package list. Other migrations can proceed.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-1, AD-16."
+verify = "Verify the supported distribution at the owner-approved revision before linking it."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-7-migrate-bmadskills"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Migrate Agents"
+description = "The owner can run the Agents primary-package example and compare the documented result.\n\nOriginal intent: As a developer evaluating Agents, I want to make the documented first call with its primary package.\n\nOwner: Hexalith.Agents maintainer\n\nAcceptance criteria\n\n- Have the maintainer confirm the category, description and primary package. Run the example against the same-revision package and compare the result with the README. Match the approved description across the repository, registry and public surfaces.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Agents primary-package example and compare the documented result."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-8-migrate-agents"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Migrate ChatBot"
+description = "The owner can run the ChatBot example in a fresh consumer and verify the documented Platform route.\n\nOriginal intent: As a developer evaluating ChatBot, I want a working package example and an accurate description of its availability.\n\nOwner: Hexalith.ChatBot maintainer\n\nAcceptance criteria\n\n- Run the confirmed package example in a fresh consumer. Check that its module guide identifies the supported Platform route. Keep the post-launch chat claim tied to the independent evidence in Story 4.3.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the ChatBot example in a fresh consumer and verify the documented Platform route."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-9-migrate-chatbot"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Migrate Conversations"
+description = "The owner can run the Conversations example and validate direct gitlink declarations at the reviewed revision.\n\nOriginal intent: As a contributor, I want a working package example and a checkout with resolvable direct dependencies.\n\nOwner: Hexalith.Conversations maintainer\n\nAcceptance criteria\n\n- Run the confirmed package example. At the migration SHA compare direct gitlinks with their declarations and trace the Docs checkout to the repair in Story 6.3. A missing declaration leaves the onboarding check open.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Conversations example and validate direct gitlink declarations at the reviewed revision."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2, "6.3"]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-10-migrate-conversations"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Migrate EventStore"
+description = "The owner can run the EventStore example and verify the Platform route and added CI time budget.\n\nOriginal intent: As a developer evaluating EventStore, I want a working package example and a reproducible runtime route.\n\nOwner: Hexalith.EventStore maintainer\n\nAcceptance criteria\n\n- Run the primary-package sample from the candidate and measure documentation-check overhead against the two-minute CI budget. Exercise the Platform-workspace route before publishing Run it. Verify that the organization’s code of conduct is inherited.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n- NFR-7: Measure the added documentation-check time on EventStore. The PRD budget is two minutes or less.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the EventStore example and verify the Platform route and added CI time budget."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-11-migrate-eventstore"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Migrate Folders"
+description = "The owner can run the Folders package path from a clean environment and check the promised result.\n\nOriginal intent: As a developer integrating Folders, I want the documented package path to work from a clean environment.\n\nOwner: Hexalith.Folders maintainer\n\nAcceptance criteria\n\n- Install the confirmed primary package in a fresh consumer, run its first example and compare the documented result. Compare the advertised runtime prerequisites with the eligible manifest, Platform gitlink and tool version before qualifying Run it.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Folders package path from a clean environment and check the promised result."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-12-migrate-folders"
+
+[[entry]]
+id = 13
+type = "story"
+title = "Migrate FrontComposer"
+description = "The owner can verify the FrontComposer package example and supported dev-container starting point.\n\nOriginal intent: As a developer trying FrontComposer, I want the public package and dev container to agree on the supported starting point.\n\nOwner: Hexalith.FrontComposer maintainer\n\nAcceptance criteria\n\n- Exercise the confirmed consuming package and verify its rendered README. Open the supported dev container, compare its SDK to the repository pin, and record the first call from the qualified Platform composition before publishing Run it.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Verify the FrontComposer package example and supported dev-container starting point."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-13-migrate-frontcomposer"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Migrate McpCli"
+description = "The owner can run the supported CLI first command and verify the authorized publisher and package receipts.\n\nOriginal intent: As an operator, I want to install the supported CLI and recognize a successful first command.\n\nOwner: Hexalith.McpCli maintainer\n\nAcceptance criteria\n\n- Run the documented first command from a clean environment, using private credential input when needed. Move operator procedures to the linked operations page. Before a documentation-triggered paired release, Platform and McpCli owners must reconcile Platform’s ownership of the stable tool and McpCli’s ownership of Abstractions with the workflow that publishes both. Record one authorized publisher and one receipt per stable ID. A missing receipt keeps acceptance open.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-10, AD-11, AD-18."
+verify = "Run the supported CLI first command and verify the authorized publisher and package receipts."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-14-migrate-mcpcli"
+
+[[entry]]
+id = 15
+type = "story"
+title = "Migrate Memories"
+description = "The owner can run the Memories package example and verify the documented Platform workspace setup.\n\nOriginal intent: As a consumer of Memories, I want to find the supported package and reproduce its local example.\n\nOwner: Hexalith.Memories maintainer\n\nAcceptance criteria\n\n- Run the confirmed primary-package example. For Run it, use the target manifest from the Platform workspace and the McpCli build bound to that run. Record the result before publishing the block. Retain notices and republish coverage for any confirmed frozen package IDs.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-10, AD-18."
+verify = "Run the Memories package example and verify the documented Platform workspace setup."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-15-migrate-memories"
+
+[[entry]]
+id = 16
+type = "story"
+title = "Migrate Parties"
+description = "The owner can run the Parties first call and verify the public and runtime instructions.\n\nOriginal intent: As a developer integrating Parties, I want its README to explain the public use case and show the first successful call.\n\nOwner: Hexalith.Parties maintainer\n\nAcceptance criteria\n\n- Confirm the public description with its owner, run the package example and verify that the run guide points to its Platform-owned composition. Match the call’s documented output on the candidate before promoting Run it.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Parties first call and verify the public and runtime instructions."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-16-migrate-parties"
+
+[[entry]]
+id = 17
+type = "story"
+title = "Migrate Platform"
+description = "The owner can verify the Platform development-guide path and qualify the exact promotion instructions before publication.\n\nOriginal intent: As a newcomer, I want the organization’s Try it link to open the same Platform instructions that passed the timed trials.\n\nOwner: Hexalith.Platform maintainer\n\nAcceptance criteria\n\n- Use the Platform dev container, `aspire run`, and the run-scoped McpCli build. The default-branch quickstart links to the development guide until both Story 4.2 candidate qualifications pass. For Level 1, verify the guide link and the other common checks. For publication of Run it and Try it, compare the instructions proposed for promotion with the tested candidate.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic, AD-4, AD-10, AD-13."
+verify = "Verify the Platform development-guide path and qualify the exact promotion instructions before publication."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-17-migrate-platform"
+
+[[entry]]
+id = 18
+type = "story"
+title = "Migrate Projects"
+description = "The owner can run the Projects first operation and record the evidence for the separate same-tenant trial.\n\nOriginal intent: As a developer trying Projects, I want the package example to identify the host that serves the operation.\n\nOwner: Hexalith.Projects maintainer\n\nAcceptance criteria\n\n- Run the first registered package operation, compare its output and follow the link to the Platform-owned topology. Supply the Projects owner’s evidence for the separate Try it dependency check in Story 4.2, where the newly created project must appear in the same tenant’s list.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Projects first operation and record the evidence for the separate same-tenant trial."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-18-migrate-projects"
+
+[[entry]]
+id = 19
+type = "story"
+title = "Migrate Tenants"
+description = "The owner can run the Tenants package example and verify the documented tenant context.\n\nOriginal intent: As a developer trying Tenants, I want the example to show the tenant context for the first successful operation.\n\nOwner: Hexalith.Tenants maintainer\n\nAcceptance criteria\n\n- Run the same-source package sample, check that the documented call uses the intended tenant and record the expected result. Qualify any published Run it block against the manifest and toolchain selected by the candidate.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Tenants package example and verify the documented tenant context."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-19-migrate-tenants"
+
+[[entry]]
+id = 20
+type = "story"
+title = "Migrate Timesheets"
+description = "The owner can confirm the Timesheets primary package and host and run the example on the supported route.\n\nOriginal intent: As a developer trying Timesheets, I want to know which package and host its example uses.\n\nOwner: Hexalith.Timesheets maintainer\n\nAcceptance criteria\n\n- Verify the owner-confirmed package against the release inventory and run its displayed example. Follow the prerequisites to the supported host. Keep the Run it block linked through the development guide until its first call passes timed qualification.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Confirm the Timesheets primary package and host and run the example on the supported route."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-20-migrate-timesheets"
+
+[[entry]]
+id = 21
+type = "story"
+title = "Migrate Works"
+description = "The owner can run the Works public package example and verify the operator instructions are reachable.\n\nOriginal intent: As a consumer of Works, I want a working public package sample and a clear route to operator instructions.\n\nOwner: Hexalith.Works maintainer\n\nAcceptance criteria\n\n- Run the registered package example and compare its result. Confirm the description across public surfaces. Follow the link from the README to the operations page and verify it contains the module’s release procedure.\n\nApply the common Level 1 criteria in the parent epic.\n\nNon-functional criteria\n\n- NFR-1: The reviewer completes the readability checklist on the rendered page. Record unclear steps from the trial friction log.\n- NFR-2: Review GitHub rendering for each migration and the actual NuGet page for each confirmed package ID.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: common Level 1 criteria in the parent epic."
+verify = "Run the Works public package example and verify the operator instructions are reachable."
+covers = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21", "R22", "R23", "R24", "R25"]
+after = [1, 2]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria"]
+v6_key = "3-21-migrate-works"

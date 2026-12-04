@@ -1,0 +1,38 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Preserve acknowledged planning writes"
+description = "The owner can exercise concurrent log updates and compare each acknowledged write with persisted entries.\n\nOriginal intent: As a planning contributor, I want to find every acknowledged entry when concurrent writers finish.\n\nOwner: Authoring tools owner\n\nAcceptance criteria\n\n- Overlap initialization, append and metadata updates to the same log. Reopen it and compare acknowledged entries and stored entries one for one. Exercise malformed input and sequential updates to older logs. A failed transaction preserves the last valid contents."
+verify = "Exercise concurrent log updates and compare each acknowledged write with persisted entries."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-keep-the-documentation-workspace-reliable/epic-keep-the-documentation-workspace-reliable.md", "_bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"]
+v6_key = "6-1-preserve-acknowledged-planning-writes"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Reconcile marketplace metadata"
+description = "The owner can check both IDE distributions against the upstream naming contract with the marketplace fixture.\n\nOriginal intent: As a workflow installer, I want each supported IDE to discover the distribution under its documented name.\n\nOwner: Authoring tools owner\n\nAcceptance criteria\n\n- At the installed upstream version, compare the distribution naming contract with the generated marketplace and plugin metadata. Run the fixture against both installed IDE copies. Verify each generated name and plugin reference resolves to the expected distribution."
+verify = "Check both IDE distributions against the upstream naming contract with the marketplace fixture."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-keep-the-documentation-workspace-reliable/epic-keep-the-documentation-workspace-reliable.md", "_bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"]
+v6_key = "6-2-reconcile-marketplace-metadata"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Repair the Conversations workspace pin"
+description = "The owner can verify the Conversations repair and every direct gitlink declaration with no nested initialization.\n\nOriginal intent: As a contributor opening the workspace, I want Git to resolve every direct dependency from its recorded revision.\n\nOwner: Docs owner\n\nAcceptance criteria\n\n- Verify the selected Conversations revision contains the reviewed repair for the orphaned CiCd gitlink. At that revision match each direct gitlink to a `.gitmodules` declaration. Repeat the declaration check for every direct Docs reference and confirm the inventory succeeds with zero initialized nested submodules."
+verify = "Verify the Conversations repair and every direct gitlink declaration with no nested initialization."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-keep-the-documentation-workspace-reliable/epic-keep-the-documentation-workspace-reliable.md", "_bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"]
+v6_key = "6-3-repair-the-conversations-workspace-pin"

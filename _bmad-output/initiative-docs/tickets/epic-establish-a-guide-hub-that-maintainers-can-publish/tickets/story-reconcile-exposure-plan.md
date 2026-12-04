@@ -1,9 +1,9 @@
 ---
+ticket: 1
 title: 'Story 1.1 — Reconcile exposure'
 type: 'chore'
 created: '2026-11-22'
 status: 'in-progress'
-route: 'oneshot'
 review_loop_iteration: 0
 context: []
 ---
@@ -43,3 +43,12 @@ Record aggregate scope, observed control states, role and review status in the e
 - Low, corrected. The latest public changes show both planning-folder counts for each advancing repository.
 - Medium, corrected. The exposure procedure explains how to bind the post-publication disposition to a commit and record the result.
 - Medium, corrected. The ledger identifies its own pending changes as outside the inventory until committed and reconciled.
+
+## Acceptance criteria from the v6 backlog
+
+- Start with already-public planning content. At BmadSkills revision `c0b2171aa205`, reconcile the 53 original state files and 53 backups. Review `_bmad/` and `_bmad-output/` across the 21 repositories, recording the revision and count for each. Account for files added or changed before closing the review.
+- Verify secret scanning and push protection for the 21 repositories and `Hexalith/.github`. Keep item-level findings, remediation and credential-owner follow-up private. Record reviewed revisions, counts, reviewer role, controls and status in the ledger. Docs visibility requires the security maintainer’s disposition for the revision proposed for publication.
+
+## Migration notes
+
+The original build record reported route `oneshot`. No trustworthy build baseline was recorded.

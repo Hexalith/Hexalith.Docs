@@ -1,0 +1,25 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Publish community and organization pages"
+description = "The owner can verify signed-out profile, pinned links, shared contribution files and private reporting.\n\nOriginal intent: As a visitor or contributor, I want the organization page to lead to current modules, shared contribution instructions and a working private reporting channel.\n\nOwner: Organization maintainer\n\nAcceptance criteria\n\n- From a signed-out session, verify the public community repository, profile, confirmed module descriptions and categories, guide links and chosen pins. Generate the profile catalog and contributing-guide list from a pinned Docs registry inside their marked sections. CI detects drift. The maintainer sets About descriptions and topics, chooses up to six in-scope pins with Platform first under the PRD assumption, and records and applies one disposition per archive candidate.\n- Check the common CONTRIBUTING, code of conduct, SECURITY, SUPPORT, issue and pull request templates. Check inheritance from a participating repository and private vulnerability reporting on every public repository in the organization. The organization caller applies the organization page profile. The architecture specifies Contributor Covenant 3.0 and flags the PRD’s 2.1 assumption for reconciliation before acceptance. Link to Docs only after the exposure review and visibility decision. The front door may go live before Try it qualifies.\n\nSource traceability: FR-25, FR-28, FR-29, FR-30, FR-31, FR-33, FR-34, FR-35, FR-59, AD-5, AD-7, AD-14."
+verify = "Verify signed-out profile, pinned links, shared contribution files and private reporting."
+covers = ["R1", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R15"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-publish-the-organization-entry-point/epic-publish-the-organization-entry-point.md"]
+v6_key = "5-1-publish-community-and-organization-pages"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Decide launch"
+description = "The owner can verify both forecasts and record an evidenced disposition for all ten launch gates.\n\nOriginal intent: As the maintainer deciding launch, I need evidence for each condition and enough reviewer and release capacity to finish the outstanding work.\n\nOwner: Launch maintainer\n\nAcceptance criteria\n\n- For the proposed 1 December decision, record both pilot acceptances, the Platform/Projects/McpCli dependency assessment and two forecast finish dates. Use remaining migrations, confirmed inventories, releases, per-ID verification, measured pilot rates and available owner days. Compare publisher completion with the assumed 10 December stabilization deadline and all 21 Level 1 acceptances with planned launch. An unknown inventory leaves the forecast incomplete.\n- For the proposed 15 December decision, record the timed Try it qualification. Apply the January 2027 fallback under PRD §8.4 when the corresponding conditions fail. Publish the Try it link only after both agent qualifications in Story 4.2. The outside trial starts from that live link.\n- At launch, record a disposition and evidence for each of the ten PRD §8.3 conditions, including the independent Kubernetes run, all package pages and the outside trial. Link the PRD gate checklist to individual receipts in the ledger. Only the launch maintainer records acceptance. An optional current demo is at most 30 seconds and has a text alternative.\n\nNon-functional criteria\n\n- NFR-3: Trace each badge, public capability and time claim to a live source or eligible trial.\n- NFR-6: Check meaningful link text and alt text. The optional demo and any informational image have a text equivalent.\n\nSource traceability: FR-26, FR-27, FR-55, FR-56, FR-57, FR-58, AD-4, AD-5, AD-11, AD-16."
+verify = "Verify both forecasts and record an evidenced disposition for all ten launch gates."
+covers = ["R2", "R3", "R11", "R12", "R13", "R14"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-publish-the-organization-entry-point/epic-publish-the-organization-entry-point.md"]
+v6_key = "5-2-decide-launch"

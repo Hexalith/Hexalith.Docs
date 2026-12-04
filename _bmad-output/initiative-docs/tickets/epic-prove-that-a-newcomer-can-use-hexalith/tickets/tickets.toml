@@ -1,0 +1,38 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Measure the first run"
+description = "The owner can reproduce the clean-host setup and record prerequisite, container, build and first-result timing.\n\nOriginal intent: As a trial observer, I want a reproducible record of where the clock starts, what the newcomer did and what counted as success.\n\nOwner: Docs and Platform\n\nAcceptance criteria\n\n- Provide a clean-host preflight, fresh-session instructions, no-help rule, friction log and one record per trial. Capture the role, entry URL, exact printed prompt, candidate SHA, predeclared tool/version/model, actual toolchain, timestamps, first result, friction severity and issue links. Fail a run that solicits a secret in chat. Store only role-level information and link records from the ledger.\n- At baseline, measure every existing quickstart and Platform’s cold prerequisite acquisition, container start and full build. Keep the 10.60-second seven-project restore labeled as a partial measurement. Include prerequisite time in every qualifying trial. Package and tool targets are five minutes, Run it is 15 and Try it is fixed at 20. A maintainer records calibration and any cold-build or prerequisite bottleneck decision.\n\nNon-functional criteria\n\n- NFR-8: Use ignored local input or a hidden prompt for credentials. A request for a secret in chat fails the trial.\n\nSource traceability: FR-20, FR-23, FR-51, FR-52, FR-56, FR-61, AD-4, AD-13, AD-16."
+verify = "Reproduce the clean-host setup and record prerequisite, container, build and first-result timing."
+covers = ["R1", "R2", "R5", "R6", "R10", "R12"]
+after = ["1.4"]
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-prove-that-a-newcomer-can-use-hexalith/epic-prove-that-a-newcomer-can-use-hexalith.md"]
+v6_key = "4-1-measure-the-first-run"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Verify first success"
+description = "The owner can qualify independent agent routes, then run the unaided 20-minute same-tenant trial and untimed Kubernetes gate.\n\nOriginal intent: As a newcomer starting from the organization page, I want to create a project and see it in my tenant within 20 minutes.\n\nOwner: Platform, launch maintainer and outside tester\n\nAcceptance criteria\n\n- After Platform stories 3.2–3.8 supply the seven-module topology, rehearse **two separate sets** on one immutable candidate Platform README. Predeclare the agent tool, version and model for each route and use its exact prompt in three independent clean sessions. At least two of three must finish each route unaided. Run it ends at the documented first call within 15 minutes. Try it ends within 20 minutes, with all seven modules healthy and McpCli listing the project just created in the same run-scoped tenant. Demonstrate the result via both the documented command and the prompt.\n- Compare the candidate and publication versions of the prompt, commands, prerequisites and path. Changes require requalification of the affected route. A different agent configuration starts a new set of three. After both routes pass, publish Platform’s block and the organization’s link. The maintainer confirms an eligible outside tester and backup, and predeclares the route. The tester starts at the live organization page on their own clean machine and reaches the same result unaided in 20 minutes, including prerequisites.\n- File issues for red agent friction and every human friction item. After a failed outside trial, fix the issues, requalify the agent route and run the backup tester. For the separate Kubernetes gate, one fresh independent agent follows only the local-cluster how-to, loads the locally built images and obtains the documented McpCli result unaided in an untimed run.\n- Qualify every published block against its FR-51 target by launch. After launch, repeat Try it and each published Run it at least monthly per the PRD assumption. Two failed periodic runs in a quarter trigger the smoke-test decision.\n\nNon-functional criteria\n\n- NFR-3: Trace each badge, public capability and time claim to a live source or eligible trial.\n- NFR-4: A fresh user reaches the documented output using only the listed prerequisites and inputs.\n- NFR-8: Use ignored local input or a hidden prompt for credentials. A request for a secret in chat fails the trial.\n\nSource traceability: FR-20, FR-23, FR-24, FR-26, FR-51, FR-53, FR-54, FR-55, FR-58, AD-4, AD-5, AD-10, AD-13."
+verify = "Qualify independent agent routes, then run the unaided 20-minute same-tenant trial and untimed Kubernetes gate."
+covers = ["R1", "R2", "R3", "R4", "R5", "R7", "R8", "R9", "R11"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-prove-that-a-newcomer-can-use-hexalith/epic-prove-that-a-newcomer-can-use-hexalith.md"]
+v6_key = "4-2-verify-first-success"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Qualify chat after launch"
+description = "The owner can verify a first chat reply with an eligible independent agent set and an outside 20-minute trial.\n\nOriginal intent: As a newcomer trying chat after launch, I want the advertised path to end at a real reply.\n\nOwner: ChatBot and Platform\n\nAcceptance criteria\n\n- Once Platform’s one-command composition includes ChatBot, run the upgraded Try it through the first message and its reply. Record a qualifying agent set followed by a new outside tester’s unaided clean-host run within the fixed 20-minute target. Publish the chat promise only after that evidence is recorded.\n\nSource traceability: FR-66, AD-4."
+verify = "Verify a first chat reply with an eligible independent agent set and an outside 20-minute trial."
+covers = ["R13"]
+after = []
+hitl = false
+risk = "low"
+references = ["_bmad-output/initiative-docs/tickets/epic-prove-that-a-newcomer-can-use-hexalith/epic-prove-that-a-newcomer-can-use-hexalith.md"]
+v6_key = "4-3-qualify-chat-after-launch"
