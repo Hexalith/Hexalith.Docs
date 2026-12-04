@@ -145,5 +145,5 @@ At the fetched public tips, 17 repositories were ahead of the current Docs pins.
 | Registry and public hub | Confirmed module descriptions and categories, signed-out link check | Docs maintainer | Overview, standard and registry verified signed out. Maintainer confirmation of registry content remains pending. |
 | Hosted pilot checks | Compatible Builds release delivered by CiCd with pilot warning settings, then accepted fail-mode run | CiCd maintainer | Pending release and delivery |
 | Public packages | Approved mapping and release version, archive content and rendered page checked for each ID | Pilot release maintainers | Awaiting republish |
-| First go/no-go, 1 December | Both pilots, measured review rate, Platform dependency assessment | Launch maintainer | Pending |
+| First go/no-go, 1 January 2027 | Both pilot acceptances, refreshed migration and package-release forecasts, and the Platform/Projects/McpCli dependency assessment | Launch maintainer | Deferred from 1 December 2026 by maintainer decision on 4 December 2026. Go/no-go remains pending. |
 | Second go/no-go, 15 December | Qualified agent Try it runs and subsequent outside test in launch sequence | Launch maintainer | Pending |

@@ -2,7 +2,7 @@
 type: initiative
 title: "Docs"
 created: 2026-12-04
-sources: ["_bmad-output/initiative-docs/prd-docs-2026-11-09/prd-docs-2026-11-09.md", "_bmad-output/initiative-docs/prd-docs-2026-11-09/addendum.md", "_bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md"]
+sources: ["_bmad-output/initiative-docs/prd-docs-2026-11-09/prd-docs-2026-11-09.md", "_bmad-output/initiative-docs/prd-docs-2026-11-09/addendum.md", "_bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md", "_bmad-output/initiative-docs/archive-v6/epics.md"]
 companions: ["_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md", "_bmad-output/initiative-docs/brief-docs-2026-11-09/brief-docs-2026-11-09.md", "_bmad-output/initiative-docs/launch-ledger.md"]
 after: []
 risk: low
@@ -140,3 +140,9 @@ Docs owns the shared guidance, catalog, migration evidence and launch decision r
 ## Notes
 
 - Move the launch date rather than waive a gate. The original timing plan and fallback remain in PRD §8.4.
+- Decision: 2026-12-04 — Keep the approved six epics and 36 story IDs, criteria and recorded states. The archived v6 backlog is the historical source for the ticket mapping. This Method migration did not accept any product work.
+- Decision: 2026-12-04 — Declare existing cross-epic dependencies in the initiative index and list workspace reliability before module migration. Only the Conversations migration needs the workspace pin repair. Other module migrations do not wait for that epic.
+- The Method trace maps all 69 requirements to entries. It still reports plan-level gaps for 11 inherited plans that do not cite current epic-local IDs. The plans remain as migrated. Use the launch ledger for acceptance evidence.
+- Decision: 2026-12-04 — Move the first launch go/no-go from 1 December 2026 to 1 January 2027. Evidence collection can continue under Decide launch (5.2). The 15 December Try it checkpoint and the ten launch gates are unchanged. The new checkpoint is not a launch date. [Launch ledger](launch-ledger.md#publication-and-release-decisions)
+- The launch ledger records Docs publication, but not closure of exposure review, acceptance of either pilot, or a qualifying Try it run. The launch maintainer records the go/no-go against the evidence available at the rescheduled checkpoint.
+- The 2026-12-04 pinned-source inventory check found that Folders and Projects each declare an `EventStoreExtensions` package ID missing from the registry. The Docs and module maintainers reconcile the inventories before accepting those migrations or using the counts for the launch forecast.

@@ -58,3 +58,8 @@ The seven-module Platform topology and the same-tenant Projects/McpCli operation
 - parent — _bmad-output/initiative-docs/initiative-docs.md
 - architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md
 - live launch evidence — _bmad-output/initiative-docs/launch-ledger.md
+
+## Notes
+
+- Decision: 2026-12-04 — Verify first success (4.2) waits for Measure the first run (4.1), the maintainer's timing calibration and the upstream Platform, Projects and McpCli candidate evidence (PRD FR-52 and D-2).
+- Decision: 2026-12-04 — Qualify chat after launch (4.3) waits for both actual launch and the shipped ChatBot composition (PRD FR-66). Recording a no-go decision does not unblock it.

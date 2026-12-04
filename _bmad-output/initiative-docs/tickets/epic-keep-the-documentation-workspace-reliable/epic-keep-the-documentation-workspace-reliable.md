@@ -45,4 +45,10 @@ The approved change proposal defines this epic independently of the PRD’s func
 - parent — _bmad-output/initiative-docs/initiative-docs.md
 - architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md
 - live launch evidence — _bmad-output/initiative-docs/launch-ledger.md
+
+## Notes
+
+- 2026-12-04 review evidence for Preserve acknowledged planning writes (6.1). All six legacy transaction tests passed, but the installed Method Product Owner writer lost an acknowledged append during an overlapping metadata update to the same log. The authoring tools owner needs to reconcile the installed writer before acceptance.
+- 2026-12-04 review evidence for Reconcile marketplace metadata (6.2). All nine local scaffold tests passed in each installed IDE copy. The authoring tools owner still reviews the distribution contract before acceptance.
+- 2026-12-04 review evidence for Repair the Conversations workspace pin (6.3). The current pin `276c0ffc` contains reviewed repair `58b8aa36`. Read-only checks matched the direct declarations at the recorded revisions with no nested submodules initialized. Acceptance remains with the Docs owner.
 - approved change proposal — _bmad-output/initiative-docs/sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md
