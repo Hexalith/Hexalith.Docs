@@ -1,4 +1,5 @@
 ---
+type: product-brief
 title: "Product Brief: Hexalith Documentation Standard"
 status: final
 created: 2026-11-09

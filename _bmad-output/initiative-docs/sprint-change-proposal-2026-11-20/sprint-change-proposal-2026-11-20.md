@@ -1,3 +1,9 @@
+---
+type: sprint-change-proposal
+title: "Sprint change proposal for 20 November 2026"
+created: 2026-11-20
+---
+
 # Sprint change proposal for 20 November 2026
 
 **Approved by the maintainer on 20 November 2026.** The approval covers the initial Docs backlog, the audit corrections and the owner handoffs below.

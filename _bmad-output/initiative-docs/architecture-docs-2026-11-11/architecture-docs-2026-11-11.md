@@ -1,4 +1,5 @@
 ---
+title: "Hexalith documentation architecture"
 name: Hexalith documentation standard
 type: architecture-spine
 purpose: build-substrate
