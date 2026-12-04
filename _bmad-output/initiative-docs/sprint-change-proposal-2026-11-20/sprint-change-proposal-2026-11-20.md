@@ -12,7 +12,7 @@ created: 2026-11-20
 
 The audit of Docs at 820c821 found that 202 passing Commons core tests coexisted with a first README example that failed with CS0234. Both pilot packages shipped a badge that returned 404. The guide hub had a final PRD, a blank architecture template, and no registry or ledger. The Platform instructions selected two different Dapr directories. The 20-minute newcomer journey has no qualifying run.
 
-The maintainer selected creation of the initial backlog from the final PRD and application of the audit recommendations. The [initial backlog](epics.md) covers all 66 functional requirements. The scope is moderate. The product owner coordinates the backlog and developer owners implement and test the corrections. The public launch decision remains with the maintainer.
+The maintainer selected creation of the initial backlog from the final PRD and application of the audit recommendations. The [initial backlog](../archive-v6/epics.md) covers all 66 functional requirements. The scope is moderate. The product owner coordinates the backlog and developer owners implement and test the corrections. The public launch decision remains with the maintainer.
 
 ## Impact and selected approach
 
@@ -50,4 +50,4 @@ The scope was accepted in the request to create the missing backlog and apply th
 | Security maintainer | Metadata inventory covers 53 originals and 53 backups, plus planning entries for all 21 repositories. | Conduct private review and verify admin settings. |
 | Workspace and authoring owners | Conversations points to upstream repair `58b8aa36`. Nested inventory completed with zero initialized. The concurrent log and marketplace suites pass locally. | Review for landing. Upstream vendor refresh must preserve or incorporate the authoring fixes. |
 
-The [launch ledger](../implementation-artifacts/launch-ledger.md) records the measured results. The [exposure review](../implementation-artifacts/exposure-review.md) records only aggregate scope and the pending human gate.
+The [launch ledger](../launch-ledger.md) records the measured results. The [exposure review](../tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md) records only aggregate scope and the pending human gate.

@@ -1,7 +1,7 @@
 ---
 title: "Reconciliation: brief addendum vs PRD draft"
 created: 2026-11-10
-source: _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/addendum.md
+source: _bmad-output/initiative-docs/brief-docs-2026-11-09/addendum.md
 targets: prd.md, addendum.md (this folder)
 decision-log: .memlog.md (this folder)
 ---

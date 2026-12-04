@@ -1,6 +1,6 @@
 # PRD review follow-up — 20 November 2026
 
-The previous validation recorded five high, four medium and two low findings at Docs commit `b2f7018`. This review checked each acceptance rule in the revised PRD against its neighboring requirements, the addendum and the registry. [Original validation](validation-report.md) · [Revised PRD](prd.md) · [Addendum](addendum.md)
+The previous validation recorded five high, four medium and two low findings at Docs commit `b2f7018`. This review checked each acceptance rule in the revised PRD against its neighboring requirements, the addendum and the registry. [Original validation](validation-report.md) · [Revised PRD](prd-docs-2026-11-09.md) · [Addendum](addendum.md)
 
 ## Disposition of the original findings
 
@@ -24,6 +24,6 @@ All 11 original document findings are resolved. A final cross-check confirms tha
 
 ## Delivery evidence still open
 
-The ledger records zero Level 1 acceptances. The capacity forecast needs measured review, release and verification rates. The public pilot archives match 2 of 12 expected Commons READMEs and 0 of 2 expected serialization READMEs. Hosted fail-mode checks, republishing and gallery verification remain with their owners. [Launch ledger](../../../implementation-artifacts/launch-ledger.md)
+The ledger records zero Level 1 acceptances. The capacity forecast needs measured review, release and verification rates. The public pilot archives match 2 of 12 expected Commons READMEs and 0 of 2 expected serialization READMEs. Hosted fail-mode checks, republishing and gallery verification remain with their owners. [Launch ledger](../launch-ledger.md)
 
-The Platform engineering observation covers only a 10.60-second restore. The documented project write, seven-module readiness, separate first-call and create/list tests, and eligible outside-tester run still require evidence. No completed clean-host qualification appears in the ledger. The PRD retains 66 distinct functional requirement identifiers and ten launch conditions. [Qualification protocol](../../../../docs/stranger-test.md) · [Launch ledger](../../../implementation-artifacts/launch-ledger.md)
+The Platform engineering observation covers only a 10.60-second restore. The documented project write, seven-module readiness, separate first-call and create/list tests, and eligible outside-tester run still require evidence. No completed clean-host qualification appears in the ledger. The PRD retains 66 distinct functional requirement identifiers and ten launch conditions. [Qualification protocol](../../../docs/stranger-test.md) · [Launch ledger](../launch-ledger.md)

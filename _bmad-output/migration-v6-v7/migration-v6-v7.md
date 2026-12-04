@@ -247,3 +247,7 @@ checks are pending approval and execution.
    repository and the backup was not staged or committed.
 7. Record question answers, decisions, exceptions, backup location and the
    checklist results here. Run `git diff --check` on the migration.
+
+## Link migration audit
+
+The before/after scan checked 114 local target occurrences, 5 in-page anchors and 0 same-repository live GitHub references. It rewrote 88 paths or layout references in 20 files. No formerly resolvable local target or anchor was lost. Version-pinned links and frozen excerpts were retained.

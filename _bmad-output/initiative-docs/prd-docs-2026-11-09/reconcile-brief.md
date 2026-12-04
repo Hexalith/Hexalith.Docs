@@ -2,8 +2,8 @@
 title: "Reconciliation: brief + initial brief vs PRD draft"
 created: 2026-11-10
 inputs:
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/brief.md
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/inputs/initial-brief.md
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/brief-docs-2026-11-09.md
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/inputs/initial-brief.md
 compared_against:
   - prd.md
   - addendum.md

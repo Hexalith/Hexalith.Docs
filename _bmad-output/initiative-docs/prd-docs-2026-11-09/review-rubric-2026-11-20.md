@@ -4,7 +4,7 @@
 
 ## Overall verdict
 
-The PRD supports a maintainer decision on 1 December. It identifies the owners of the missing Projects write, the evidence required from both package pilots and the conditions for postponing launch. The 20 November snapshot records zero Level 1 acceptances and no qualifying end-to-end timing. [PRD §§8–12](prd.md) · [Approved course correction](../../sprint-change-proposal-2026-11-20.md)
+The PRD supports a maintainer decision on 1 December. It identifies the owners of the missing Projects write, the evidence required from both package pilots and the conditions for postponing launch. The 20 November snapshot records zero Level 1 acceptances and no qualifying end-to-end timing. [PRD §§8–12](prd-docs-2026-11-09.md) · [Approved course correction](../sprint-change-proposal-2026-11-20/sprint-change-proposal-2026-11-20.md)
 
 ## Decision-readiness — strong
 
@@ -12,7 +12,7 @@ D-2 assigns separate work to Projects, McpCli and Platform. The first decision t
 
 ## Substance over theater — strong
 
-FR-15 and FR-19 specify what the package consumer receives and runs. The 10.60-second restore is a reproducible partial measurement with a clear endpoint. FR-52 and the ledger identify the steps still requiring an observer. [Launch ledger](../../../implementation-artifacts/launch-ledger.md)
+FR-15 and FR-19 specify what the package consumer receives and runs. The 10.60-second restore is a reproducible partial measurement with a clear endpoint. FR-52 and the ledger identify the steps still requiring an observer. [Launch ledger](../launch-ledger.md)
 
 ## Strategic coherence — strong
 
@@ -20,7 +20,7 @@ The goals follow a newcomer from finding a module to achieving a first result. T
 
 ## Done-ness clarity — adequate
 
-FR-23 defines an observable identity match in one tenant. FR-42 requires a hosted fail-mode pass after warning review. Two publication thresholds apply to Platform, each with a different endpoint. [Stranger-test definitions](../../../../docs/stranger-test.md)
+FR-23 defines an observable identity match in one tenant. FR-42 requires a hosted fail-mode pass after warning review. Two publication thresholds apply to Platform, each with a different endpoint. [Stranger-test definitions](../../../docs/stranger-test.md)
 
 - **[medium] Publication sequence.** FR-58 requires the module’s “Run it” first call within 15 minutes. In the reviewed §8.4 sequence, the 20-minute “Try it” agent pass alone appeared to release both the Platform block and the front-door link. State both checks at publication so a 19-minute journey cannot qualify the 15-minute block.
 

@@ -155,6 +155,6 @@ The pilot after-unit-tests hooks pack the current revision, check each archiveâ€
 
 ## Related documents
 
-- Current-state baseline and rejected alternatives: the brief's addendum, `_bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/addendum.md`.
+- Current-state baseline and rejected alternatives: the brief's addendum, `_bmad-output/initiative-docs/brief-docs-2026-11-09/addendum.md`.
 - Research on comparable projects, with sources: `research-landscape.md`.
 - Review findings behind this revision: the `review-*.md` and `reconcile-*.md` files in this folder.

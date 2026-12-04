@@ -2,9 +2,9 @@
 title: Reconciliation of the documentation spine against PRD, addendum and epics
 reviewed: ARCHITECTURE-SPINE.md (updated 2026-11-21) and .memlog.md (2026-11-21T07:11)
 inputs:
-  - ../../../prds/prd-docs-2026-11-09/prd.md (final, 2026-11-20)
-  - ../../../prds/prd-docs-2026-11-09/addendum.md (2026-11-20)
-  - ../../../epics.md
+  - ../../prd-docs-2026-11-09/prd-docs-2026-11-09.md (final, 2026-11-20)
+  - ../../prd-docs-2026-11-09/addendum.md (2026-11-20)
+  - ../../archive-v6/epics.md
 also-consulted:
   - references/Hexalith.CiCd architecture-cicd-2026-11-07 spine (AD-14, AD-15) and spec-cicd enforcement.md and pipeline-stages.md
   - references/Hexalith.Platform architecture-platform-2026-09-27 spine (AD-4)

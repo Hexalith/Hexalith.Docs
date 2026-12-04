@@ -2,10 +2,10 @@
 title: "Extract: brief inputs for the Hexalith Documentation Standard PRD"
 created: 2026-11-09
 sources:
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/addendum.md
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/.memlog.md
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/inputs/initial-brief.md
-  - _bmad-output/planning-artifacts/briefs/brief-docs-2026-11-09/brief.md (context, for diffing)
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/addendum.md
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/.memlog.md
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/inputs/initial-brief.md
+  - _bmad-output/initiative-docs/brief-docs-2026-11-09/brief-docs-2026-11-09.md (context, for diffing)
 ---
 
 # Extract: brief inputs for the PRD

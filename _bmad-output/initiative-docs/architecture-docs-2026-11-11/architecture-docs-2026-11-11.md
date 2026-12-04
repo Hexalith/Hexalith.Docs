@@ -11,11 +11,11 @@ created: 2026-11-11
 updated: 2026-11-21
 binds: [hub, migration, package, first-run, publication]
 sources:
-  - ../../prds/prd-docs-2026-11-09/prd.md
-  - ../../prds/prd-docs-2026-11-09/addendum.md
-  - ../../epics.md
-  - ../../../../references/Hexalith.CiCd/_bmad-output/planning-artifacts/architecture/architecture-cicd-2026-11-07/ARCHITECTURE-SPINE.md
-  - ../../../../references/Hexalith.Platform/_bmad-output/planning-artifacts/architecture/architecture-platform-2026-09-27/ARCHITECTURE-SPINE.md
+  - ../prd-docs-2026-11-09/prd-docs-2026-11-09.md
+  - ../prd-docs-2026-11-09/addendum.md
+  - ../archive-v6/epics.md
+  - ../../../references/Hexalith.CiCd/_bmad-output/planning-artifacts/architecture/architecture-cicd-2026-11-07/ARCHITECTURE-SPINE.md
+  - ../../../references/Hexalith.Platform/_bmad-output/planning-artifacts/architecture/architecture-platform-2026-09-27/ARCHITECTURE-SPINE.md
 companions: [.memlog.md]
 ---
 
@@ -27,7 +27,7 @@ companions: [.memlog.md]
 
 | Owner | Owns | Lives in |
 | --- | --- | --- |
-| Hexalith.Docs | Standard and rule catalog, registry, templates, renderer, cross-repository checks, link report, stranger-test kit, launch ledger | `docs/`, `templates/`, `scripts/`, `tools/`, `_bmad-output/implementation-artifacts/` |
+| Hexalith.Docs | Standard and rule catalog, registry, templates, renderer, cross-repository checks, link report, stranger-test kit, launch ledger | `docs/`, `templates/`, `scripts/`, `tools/`, `_bmad-output/initiative-docs/` |
 | Each module | README, package READMEs, development and operations pages, dev container, LICENSE | Its repository, outside the CiCd perimeter |
 | Hexalith.Builds | Checker, README-sample step, packing, release rules, module tool | `Github/lib/`, `Tools/`, `schemas/` |
 | Hexalith.CiCd | `docs`, `readmeSamples` and suppression settings, rendered workflows, commit lint, nightly release | `setup/<Repo>.yml` and the files it renders |
@@ -204,7 +204,7 @@ companions: [.memlog.md]
   - A registry row changes only in the Docs commit that advances that module's gitlink, or in a maintainer commit. Only a maintainer commit sets a status to `confirmed`. Agents write `proposed` values or `null`.
   - The registry distinguishes pending inventory from an owner-confirmed empty list. Record confirmation status and the owner-approved source revision with the inventory. A changed inventory requires renewed confirmation. Legacy rows without that evidence remain pending even where schema v1 stores zero. Until confirmed, show the repository as pending in the ledger and capacity forecast. Only a confirmed empty inventory makes package evidence inapplicable. An unresolved inventory prevents closing the migration or declaring the forecast complete.
   - The ledger has one row per registry repository. Only that repository's migration or the maintainer edits it.
-  - Each trial writes its own record under `_bmad-output/implementation-artifacts/trials/`, and the row links to it [ASSUMPTION].
+  - Each trial writes its own record under `_bmad-output/initiative-docs/trials/`, and the row links to it [ASSUMPTION].
 
 ### AD-17 — SonarQube Cloud appears only where CiCd delivers it
 
@@ -304,7 +304,9 @@ Hexalith.Docs/
   tools/stranger-test.py            # trial kit
   .github/workflows/documentation.yml   # registry validation; cross-repository checks and weekly link report to add
   references/                       # root submodules, read-only pins
-  _bmad-output/implementation-artifacts/  # launch ledger, trials/, exposure review, sprint status
+  _bmad-output/initiative-docs/          # launch ledger, trials/ and live ticket indexes
+    tickets/                            # epic evidence, including the exposure review
+    archive-v6/                         # archived tracking sources
 ```
 
 ```text
