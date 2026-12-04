@@ -1,7 +1,7 @@
 ---
 type: migration
 title: BMad Method v6 to v7 initiative migration
-status: draft
+status: done
 created: 2026-12-04
 ---
 
@@ -251,3 +251,29 @@ checks are pending approval and execution.
 ## Link migration audit
 
 The before/after scan checked 114 local target occurrences, 5 in-page anchors and 0 same-repository live GitHub references. It rewrote 88 paths or layout references in 20 files. No formerly resolvable local target or anchor was lost. Version-pinned links and frozen excerpts were retained.
+
+## Verification results
+
+| Guide checklist | Result |
+| --- | --- |
+| Account for the v6 sources | Passed. All 49 original store files match the inventory. The output folder ignore file stays in place. |
+| Keep complete document folders and main documents | Passed. The brief, PRD, architecture and course correction retain their run names and required metadata. Both empty v7 root folders have `.gitkeep`. |
+| Preserve dated and numbered versions | Passed. Every run, review, addendum and validation revision in the source inventory was retained. |
+| Run ticket status and reconcile counts | Passed. Both explicit and default `tickets.py status` select `initiative-docs`. Six epics contain 36 entries, with 25 planned, seven in progress and four in review. There is no standalone backlog entry. |
+| Join records and verify entries | Passed. All 36 `tickets.py find` lookups resolve. The 25 unstarted entries have no plan and the 11 started entries have one each. No story leaf was created. Original acceptance criteria are present for all 36 entries. |
+| Preserve status, types, history and baselines | Passed. All plans have valid build types, four `review` states became `in-review`, and none became done. Story 1.1 retains its original intent and history. Ten minimal plans disclose missing v6 build records. All 11 lack a trustworthy baseline and leave it unset. No retrospective verdict was invented. |
+| Trace requirements | Passed. All 66 PRD requirements and the three approved workspace requirements trace through the initiative and epic to at least one entry. BMad resolved declared dependencies with no ticket problems. |
+| Fold any prerelease specs | Not applicable. No qualifying spec folder existed. The two retained `CAP-10` mentions come from a different module's capability, in an unchanged historical review. |
+| Verify local references | Passed. The before/after scan found no broken local target or anchor introduced by the migration. A separate final scan resolved 215 local Markdown, HTML, frontmatter and ticket references in the live initiative. Version-pinned links and the byte-identical archive were excluded from live-path rewrites. |
+| Resolve the active initiative and output folder | Passed. The ignored personal override selects `initiative-docs`, and the default ticket command resolves it under the unchanged `_bmad-output/`. |
+| Preserve unrelated module paths | Passed. No approved override pointed into the moved folders. The read-only cleanup report found no retired Product Owner customization keys. Separately managed installer files and stale keys were left to `bmad setup`. |
+| Keep the store under the selected Git repository | Passed. The store remains solely in Hexalith.Docs. All 47 tracked moves retained pre-migration history through `git log --follow`. No v7 preview migration matches the resulting layout. |
+| Verify and exclude the backup | Passed. The original copies of `_bmad/` and `_bmad-output/` are complete and the backup was not staged or committed. It is the maintainer's to remove when satisfied. |
+| Record decisions and checks | Passed. The approved defaults, source and destination inventory, outside references, local config change and validation results are recorded here. `git diff --check` passed. |
+
+The registry validator accepted all 21 entries, and all 12 offline unittest
+tests passed. The old paths in the three agent entry points remain follow-up
+reference updates outside the approved migration. The installed skill matches
+listed above are examples, not current Docs artifact pointers. No public
+documentation, module references, unrelated local edits or remote branches
+were changed.
