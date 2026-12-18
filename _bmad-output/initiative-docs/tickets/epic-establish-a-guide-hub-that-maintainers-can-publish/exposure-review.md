@@ -1,6 +1,6 @@
 # Publication exposure review
 
-**22 November 2026.** The project owner, acting as security maintainer, signed off on published Docs commit `98f268b5dc331766a39ac25e8c980c45a858a23a`. Docs was private during the original inventory of 20 public repositories and Docs. Each disposition, remediation decision and credential-owner follow-up belongs in the private review record. The launch ledger identifies the revision inventoried for each repository, both GitHub protection checks and the publication decision. [Launch ledger](../../launch-ledger.md#exposure-review-on-22-november-2026)
+**22 November 2026.** The project owner, acting as security maintainer, signed off on published Docs commit `98f268b5dc331766a39ac25e8c980c45a858a23a`. Docs was private during the original inventory of 20 public repositories and Docs. Each disposition, remediation decision and credential-owner follow-up belongs in the private review record. The launch ledger identifies the inventoried revisions, aggregate results for both GitHub protections and the publication decision. [Launch ledger](../../launch-ledger.md#exposure-review-on-22-november-2026)
 
 ## BmadSkills state files
 
@@ -39,12 +39,38 @@ The table compares the 20 November baseline with Docs `6e184b5ef360dfebb242ecb66
 | Hexalith.Docs | `820c821e2d67ea84c7b18f820100b068722662e6` | 45 | 29 | 48 | 32 | 6 | 0 | 0 |
 | **Total** | | **123234** | **816** | **122867** | **467** | **218** | **18** | **2606** |
 
+## Reconciliation on 18 December 2026
+
+**Gate open.** Engineering used local Git history and the [observations in the launch ledger](../../launch-ledger.md#exposure-reconciliation-on-18-december-2026). The November approvals retain their original scope. The external check confirmed 53 originals, each with a distinct backup, at the approved revision.
+
+### Initial check at 12:45 UTC
+
+Both comparisons start Docs at the November follow-up commit approved by the owner. For the other repositories, engineering used that commit’s 19 gitlinks and the external revision for the pinned comparison, and the public revisions in its ledger for the public comparison. Across the 21 repositories, the two planning trees grew from 123,683 to 129,556 entries at the committed baseline and from 123,709 to 129,603 at the observed public tips.
+
+Engineering verified ancestry and compared every commit with each parent. For two observed tips, supplied GitHub metadata verified identical scoped trees against the sole parent. The pinned comparison found 457 history-only paths and the public comparison found 448. Comparing the committed baseline directly with observed tips found 62 additions, 57 changes, 15 removals and 1,713 history-only paths. Each range excludes its own endpoint changes from the history-only count, so these counts cannot be added.
+
+For each control across 22 targets, engineering verified 19 enabled and two disabled. One result remained unverified.
+
+### Follow-up at 14:33 UTC
+
+After owner-authorized changes on two targets, engineering checked secret scanning and push protection independently across all 22 targets using authenticated GitHub reads from 14:33:05 to 14:33:16 UTC. Each control had 21 verified enabled, zero verified disabled and one unverified.
+
+Ten of the 21 public tips observed from 14:33:18 to 14:33:26 UTC advanced since the 12:45 UTC inventory. The 54 commits and 65 parent comparisons yielded 26 added paths, 24 changed, zero removed and zero history-only paths. The total rose from 129,603 to 129,629 entries (689 in `_bmad/` and 128,940 in `_bmad-output/`).
+
+At the [14:38 UTC cutoff](../../launch-ledger.md#public-inventory-cutoff-at-1438-utc), five more public tips had advanced since the follow-up. The folder totals were unchanged. Include the 10 changed paths and 23 history-only paths from this interval in the private review.
+
+The owner-only evidence outside the checkout retains both folder counts per revision and each affected version for private review. The security maintainer must review already-public content and intervening versions immediately, including versions later replaced or removed, and handle dispositions and credential-owner follow-up privately. Final sign-off remains pending.
+
 ### Recheck and close
+
+Before decompressing each private record, verify its SHA-256 against the corresponding ledger digest for the [initial inventory](../../launch-ledger.md#initial-check-at-1245-utc), the [follow-up](../../launch-ledger.md#follow-up-at-1433-utc) or the [cutoff](../../launch-ledger.md#public-inventory-cutoff-at-1438-utc). Resolve the revisions for all 21 repositories from these records and check the counts for both planning folders at each endpoint.
+
+The security maintainer must privately record the review status and remediation outcome for every reviewed repository revision, including unchanged revisions and those with no planning changes.
 
 1. In each owning repository, resolve the ledger and baseline SHAs. Use `git ls-tree -rz --full-tree REVISION -- _bmad _bmad-output` at each endpoint. Compare the two trees with `git diff --no-renames --name-status -z BASELINE CANDIDATE -- _bmad _bmad-output`.
 2. In the private workspace, enumerate `git rev-list BASELINE..CANDIDATE` and feed it to `git diff-tree --stdin --root -m -r --no-commit-id --name-only --no-renames -z -- _bmad _bmad-output`. Deduplicate the NUL-delimited paths across all commits and parents. Subtract the set of added, changed and removed endpoint paths from step 1. The number of remaining distinct paths is “History only.” For private dispositions, retain the commit and each parent from `git rev-list --parents BASELINE..CANDIDATE` and compare each parent to its commit with `git diff-tree -r --raw --no-abbrev --no-renames -z PARENT COMMIT -- _bmad _bmad-output`. For a root commit, compare against the empty tree with `git diff-tree --root`. Retain each affected path, old/new blob IDs and disposition privately, including versions later removed. Verify that the baseline is an ancestor. If history diverges, review both histories from the common ancestor. Recheck every public tip and the proposed Docs revision at closure.
-3. For each of the 22 targets, verify **secret scanning** and **push protection** independently in admin-visible GitHub settings. Record the date and effective status of each control. An omitted field, denied request or inaccessible repository leaves that control unknown.
-4. Freeze the exact Docs commit proposed for publication. Resolve its 19 gitlinks with `git ls-tree -r --full-tree CANDIDATE -- references`. Reconcile each changed pin and the story’s committed planning changes against the ledger using steps 1 and 2. The security maintainer confirms privately that sensitive planning material has moved to a private repository, any confirmed sensitive state data has been removed, and credential owners have revoked any exposed credentials, as applicable. All 22 repositories must have both protections confirmed enabled.
+3. For each of the 22 targets, verify **secret scanning** and **push protection** independently in admin-visible GitHub repository settings. In the private review record, record the check date, reviewer role, evidence source and status of each control. An explicit effective setting verifies the control as enabled or disabled. An omitted field, denied request or inaccessible repository leaves the control unverified. Record the check date, reviewer role and aggregate counts in the launch ledger. Keep the gate open while either control is disabled or unverified on any target.
+4. Resolve the frozen local Docs candidate’s 19 gitlinks with `git ls-tree -r --full-tree CANDIDATE -- references`. Using steps 1 and 2, reconcile each changed pin and all pending edits once committed, including this review, the ledger and the plan. Record the candidate SHA, gitlinks and final comparison privately outside the candidate. The security maintainer confirms privately that sensitive planning material has moved to a private repository, any confirmed sensitive state data has been removed, and credential owners have revoked any exposed credentials, as applicable. All 22 repositories must have both protections confirmed enabled.
 5. Record the security maintainer’s dated disposition and exact Docs SHA in the private review record outside the candidate commit. Immediately before changing visibility, the Docs maintainer compares the proposed commit to that signed-off SHA. A different SHA requires a new reconciliation and disposition. The ledger can reference the accepted revision afterward.
 
-On 22 November the project owner approved continued public visibility for the planning changes inventoried in Docs `6bf073afae5fb321414922a435bc5d57c852d303`, including the 21 public revisions in its ledger. This Docs commit updated three planning records, retained the 19 gitlinks and contained 77 planning entries. The separate GitHub protection requirement remains open. [Owner decision and GitHub settings](../../launch-ledger.md#exposure-review-on-22-november-2026)
+On 22 November the project owner approved continued public visibility for the planning changes inventoried in Docs `6bf073afae5fb321414922a435bc5d57c852d303`, including the 21 public revisions in its ledger. This Docs commit updated three planning records, retained the 19 gitlinks and contained 77 planning entries. The GitHub protection gate remained open throughout the December checks. [Owner decision](../../launch-ledger.md#exposure-review-on-22-november-2026) · [17 December GitHub settings check](../../launch-ledger.md#github-protection-verification-on-17-december-2026) · [18 December reconciliation](../../launch-ledger.md#exposure-reconciliation-on-18-december-2026)
