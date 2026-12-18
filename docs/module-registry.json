@@ -16,7 +16,12 @@
         "count": 0,
         "primary": null,
         "inventorySource": null,
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "7a3614d04561da0da044d9b26eff6011333880e7",
+          "ids": []
+        }
       },
       "appHost": null,
       "development": null,
@@ -32,9 +37,9 @@
     {
       "name": "Hexalith.Agents",
       "checkout": "direct",
-      "category": null,
-      "categoryStatus": "unconfirmed",
-      "description": "Agents manages AI provider catalogs and tenant access to providers.",
+      "category": "business",
+      "categoryStatus": "proposed",
+      "description": "Agents lets teams configure AI agents, control access to models and review proposed replies.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package"
@@ -51,7 +56,19 @@
         "count": 6,
         "primary": "Hexalith.Agents",
         "inventorySource": "eng/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "423076ab60bd143cff32272e155f016274e75b1c",
+          "ids": [
+            "Hexalith.Agents",
+            "Hexalith.Agents.Client",
+            "Hexalith.Agents.Contracts",
+            "Hexalith.Agents.EventStore",
+            "Hexalith.Agents.Testing",
+            "Hexalith.Agents.UI"
+          ]
+        }
       },
       "appHost": null,
       "development": null,
@@ -69,7 +86,7 @@
       "checkout": "external",
       "category": "technical",
       "categoryStatus": "proposed",
-      "description": "BmadSkills distributes authoring workflows for BMAD users.",
+      "description": "BmadSkills provides BMAD workflows for creating, extending and migrating Hexalith modules.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the tool"
@@ -79,7 +96,12 @@
         "count": 0,
         "primary": null,
         "inventorySource": null,
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "c0b2171aa205ba2743413a7e61732a16762d4b8b",
+          "ids": []
+        }
       },
       "appHost": null,
       "development": null,
@@ -110,7 +132,15 @@
         "count": 2,
         "primary": "Hexalith.Builds.Module.Cli",
         "inventorySource": "https://github.com/Hexalith/Hexalith.Builds/releases/download/v6.3.1/hexalith-package-publication.v1.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "94e0d13a358b8e945fd20245eb46043a36fbde36",
+          "ids": [
+            "Hexalith.Builds.Evidence.Cli",
+            "Hexalith.Builds.Module.Cli"
+          ]
+        }
       },
       "appHost": "src/hosts/Hexalith.Builds.Module.AppHost/Hexalith.Builds.Module.AppHost.csproj",
       "development": null,
@@ -126,9 +156,9 @@
     {
       "name": "Hexalith.ChatBot",
       "checkout": "direct",
-      "category": null,
-      "categoryStatus": "unconfirmed",
-      "description": "ChatBot provides contracts and clients for conversational access to Hexalith.",
+      "category": "business",
+      "categoryStatus": "proposed",
+      "description": "ChatBot links incoming email to projects and lets reviewers correct those links.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package",
@@ -143,7 +173,16 @@
         "count": 3,
         "primary": "Hexalith.ChatBot.Contracts",
         "inventorySource": "src",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "a0a1f6d5ce9cf15e89bfc049a94021e1d9e610d1",
+          "ids": [
+            "Hexalith.ChatBot.Client",
+            "Hexalith.ChatBot.Contracts",
+            "Hexalith.ChatBot.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.ChatBot.AppHost/Hexalith.ChatBot.AppHost.csproj",
       "development": null,
@@ -169,7 +208,12 @@
         "count": 0,
         "primary": null,
         "inventorySource": null,
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "e559db1ac9fe8cc275b3c85261497257fd8ac8e4",
+          "ids": []
+        }
       },
       "appHost": null,
       "development": null,
@@ -217,7 +261,25 @@
           "src/libraries/Hexalith.Commons.StringEncoders/README.md",
           "src/libraries/Hexalith.Commons.UniqueIds/README.md",
           "src/libraries/Hexalith.Commons/README.md"
-        ]
+        ],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "43c6a4dbf274f9ac2e7e1a292eeb3e01a3775716",
+          "ids": [
+            "Hexalith.Commons",
+            "Hexalith.Commons.Aspire",
+            "Hexalith.Commons.Configurations",
+            "Hexalith.Commons.Diagnostics",
+            "Hexalith.Commons.Http",
+            "Hexalith.Commons.Metadatas",
+            "Hexalith.Commons.Publication",
+            "Hexalith.Commons.Serialization",
+            "Hexalith.Commons.ServiceDefaults",
+            "Hexalith.Commons.StringEncoders",
+            "Hexalith.Commons.TenantAccess",
+            "Hexalith.Commons.UniqueIds"
+          ]
+        }
       },
       "appHost": null,
       "development": null,
@@ -233,9 +295,9 @@
     {
       "name": "Hexalith.Conversations",
       "checkout": "direct",
-      "category": null,
-      "categoryStatus": "unconfirmed",
-      "description": "Conversations provides contracts and services for managing conversations within a tenant.",
+      "category": "business",
+      "categoryStatus": "proposed",
+      "description": "Conversations manages messages, participants and retention rules for each tenant.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package",
@@ -254,7 +316,18 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [
           "src/Hexalith.Conversations.Contracts/README.md"
-        ]
+        ],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "cb6e54665b737b36cc07a91fda9cdadc1dfa135e",
+          "ids": [
+            "Hexalith.Conversations",
+            "Hexalith.Conversations.Client",
+            "Hexalith.Conversations.Contracts",
+            "Hexalith.Conversations.EventStoreExtensions",
+            "Hexalith.Conversations.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Conversations.AppHost/Hexalith.Conversations.AppHost.csproj",
       "development": null,
@@ -280,7 +353,12 @@
         "count": 0,
         "primary": null,
         "inventorySource": null,
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "51cf747a2f33f9d6f19cf5e180119d8575cb1855",
+          "ids": []
+        }
       },
       "appHost": null,
       "development": "docs/development.md",
@@ -324,7 +402,27 @@
         "count": 14,
         "primary": "Hexalith.EventStore.Contracts",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "a4790079368b969986f846cf5bb7742aa775b676",
+          "ids": [
+            "Hexalith.EventStore.Admin.Abstractions",
+            "Hexalith.EventStore.Admin.Cli",
+            "Hexalith.EventStore.Admin.Server",
+            "Hexalith.EventStore.Aspire",
+            "Hexalith.EventStore.Client",
+            "Hexalith.EventStore.Contracts",
+            "Hexalith.EventStore.DomainService",
+            "Hexalith.EventStore.Gateway",
+            "Hexalith.EventStore.RestApi.Generators",
+            "Hexalith.EventStore.Server",
+            "Hexalith.EventStore.ServiceDefaults",
+            "Hexalith.EventStore.SignalR",
+            "Hexalith.EventStore.Testing",
+            "Hexalith.EventStore.Testing.Integration"
+          ]
+        }
       },
       "appHost": "src/Hexalith.EventStore.AppHost/Hexalith.EventStore.AppHost.csproj",
       "development": null,
@@ -340,9 +438,9 @@
     {
       "name": "Hexalith.Folders",
       "checkout": "direct",
-      "category": null,
-      "categoryStatus": "unconfirmed",
-      "description": "Folders organizes tenant content into a hierarchy of folders.",
+      "category": "business",
+      "categoryStatus": "proposed",
+      "description": "Folders lets teams organize files, link repositories and control access within a tenant.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package",
@@ -354,12 +452,25 @@
           "Hexalith.Folders.Aspire",
           "Hexalith.Folders.Client",
           "Hexalith.Folders.Contracts",
+          "Hexalith.Folders.EventStoreExtensions",
           "Hexalith.Folders.Testing"
         ],
-        "count": 5,
+        "count": 6,
         "primary": "Hexalith.Folders",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "6c01fad3700336f55f53cb979e557488dc4a2079",
+          "ids": [
+            "Hexalith.Folders",
+            "Hexalith.Folders.Aspire",
+            "Hexalith.Folders.Client",
+            "Hexalith.Folders.Contracts",
+            "Hexalith.Folders.EventStoreExtensions",
+            "Hexalith.Folders.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Folders.AppHost/Hexalith.Folders.AppHost.csproj",
       "development": null,
@@ -377,7 +488,7 @@
       "checkout": "direct",
       "category": "technical",
       "categoryStatus": "proposed",
-      "description": "FrontComposer combines module interfaces into a shared Blazor application.",
+      "description": "FrontComposer generates Blazor forms and views from annotated .NET types.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package",
@@ -400,7 +511,21 @@
         "projectReadmes": [
           "src/Hexalith.FrontComposer.Cli/README.md",
           "src/Hexalith.FrontComposer.Testing/README.md"
-        ]
+        ],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "bd07c121e3f8e97a8a600ddbd600132ed340a5a2",
+          "ids": [
+            "Hexalith.FrontComposer.Cli",
+            "Hexalith.FrontComposer.Contracts",
+            "Hexalith.FrontComposer.Contracts.UI",
+            "Hexalith.FrontComposer.Mcp",
+            "Hexalith.FrontComposer.Schema",
+            "Hexalith.FrontComposer.Shell",
+            "Hexalith.FrontComposer.SourceTools",
+            "Hexalith.FrontComposer.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.FrontComposer.AppHost/Hexalith.FrontComposer.AppHost.csproj",
       "development": null,
@@ -431,7 +556,15 @@
         "count": 2,
         "primary": "Hexalith.McpCli",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "881daa6fd9e1a5262f64569c3cf18f0b8aa475bd",
+          "ids": [
+            "Hexalith.McpCli",
+            "Hexalith.McpCli.Abstractions"
+          ]
+        }
       },
       "appHost": null,
       "development": null,
@@ -482,7 +615,23 @@
           "src/Hexalith.Memories.Redis/README.md",
           "src/Hexalith.Memories.ServiceDefaults/README.md",
           "src/Hexalith.Memories.Telemetry/README.md"
-        ]
+        ],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "ec5e505b574b55356d3a66bf34e29c38ab5a8ee9",
+          "ids": [
+            "Hexalith.Memories.Aspire",
+            "Hexalith.Memories.Cli",
+            "Hexalith.Memories.Client.Rest",
+            "Hexalith.Memories.Contracts",
+            "Hexalith.Memories.EventStore",
+            "Hexalith.Memories.EventStoreExtensions",
+            "Hexalith.Memories.Mcp",
+            "Hexalith.Memories.Redis",
+            "Hexalith.Memories.ServiceDefaults",
+            "Hexalith.Memories.Telemetry"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Memories.AppHost/Hexalith.Memories.AppHost.csproj",
       "development": null,
@@ -523,7 +672,24 @@
         "count": 11,
         "primary": "Hexalith.Parties.Contracts",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "4bc70be73b57ff629cdcb706697cf618de2bfba5",
+          "ids": [
+            "Hexalith.Parties.AdminPortal",
+            "Hexalith.Parties.Aspire",
+            "Hexalith.Parties.Authentication",
+            "Hexalith.Parties.Client",
+            "Hexalith.Parties.ConsumerPortal",
+            "Hexalith.Parties.Contracts",
+            "Hexalith.Parties.EventStoreExtensions",
+            "Hexalith.Parties.Picker",
+            "Hexalith.Parties.Projections",
+            "Hexalith.Parties.Security",
+            "Hexalith.Parties.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Parties.AppHost/Hexalith.Parties.AppHost.csproj",
       "development": null,
@@ -539,8 +705,8 @@
     {
       "name": "Hexalith.Platform",
       "checkout": "direct",
-      "category": null,
-      "categoryStatus": "unconfirmed",
+      "category": "technical",
+      "categoryStatus": "proposed",
       "description": "Platform composes Hexalith modules and their infrastructure into local environments.",
       "descriptionStatus": "proposed",
       "quickstarts": [
@@ -551,7 +717,12 @@
         "count": 0,
         "primary": null,
         "inventorySource": null,
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "7f79f5e4fbd17ccaba923e78a0f2b304ab6cb4c8",
+          "ids": []
+        }
       },
       "appHost": "apphost.cs",
       "development": null,
@@ -582,7 +753,15 @@
         "count": 2,
         "primary": "Hexalith.PolymorphicSerializations",
         "inventorySource": "src/libraries",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "d00a0423b021ad2999b6c91276d1e3cc4ec37230",
+          "ids": [
+            "Hexalith.PolymorphicSerializations",
+            "Hexalith.PolymorphicSerializations.CodeGenerators"
+          ]
+        }
       },
       "appHost": null,
       "development": null,
@@ -611,13 +790,26 @@
           "Hexalith.Projects",
           "Hexalith.Projects.Client",
           "Hexalith.Projects.Contracts",
+          "Hexalith.Projects.EventStoreExtensions",
           "Hexalith.Projects.ServiceDefaults",
           "Hexalith.Projects.Testing"
         ],
-        "count": 5,
+        "count": 6,
         "primary": "Hexalith.Projects",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "fa955a4591973150a86a8727ed65249548a4a2cb",
+          "ids": [
+            "Hexalith.Projects",
+            "Hexalith.Projects.Client",
+            "Hexalith.Projects.Contracts",
+            "Hexalith.Projects.EventStoreExtensions",
+            "Hexalith.Projects.ServiceDefaults",
+            "Hexalith.Projects.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Projects.AppHost/Hexalith.Projects.AppHost.csproj",
       "development": null,
@@ -652,7 +844,18 @@
         "count": 5,
         "primary": "Hexalith.Tenants.Contracts",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "2869dcfea89010304ff77849d8c0820fed9d552e",
+          "ids": [
+            "Hexalith.Tenants.Aspire",
+            "Hexalith.Tenants.Client",
+            "Hexalith.Tenants.Contracts",
+            "Hexalith.Tenants.Server",
+            "Hexalith.Tenants.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Tenants.AppHost/Hexalith.Tenants.AppHost.csproj",
       "development": null,
@@ -670,7 +873,7 @@
       "checkout": "direct",
       "category": "business",
       "categoryStatus": "proposed",
-      "description": "Timesheets records time entries within a tenant.",
+      "description": "Timesheets helps teams record, submit and approve time entries.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package",
@@ -688,7 +891,19 @@
         "count": 6,
         "primary": "Hexalith.Timesheets.Contracts",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "6109e1619ea0dde2af65853b4ed5c95da8299713",
+          "ids": [
+            "Hexalith.Timesheets.Client",
+            "Hexalith.Timesheets.Contracts",
+            "Hexalith.Timesheets.Projections",
+            "Hexalith.Timesheets.ReadModels",
+            "Hexalith.Timesheets.Server",
+            "Hexalith.Timesheets.Testing"
+          ]
+        }
       },
       "appHost": "src/Hexalith.Timesheets.AppHost/Hexalith.Timesheets.AppHost.csproj",
       "development": null,
@@ -706,7 +921,7 @@
       "checkout": "direct",
       "category": "business",
       "categoryStatus": "proposed",
-      "description": "Works manages work records and their lifecycle within a tenant.",
+      "description": "Works tracks work items from creation through completion within a tenant.",
       "descriptionStatus": "proposed",
       "quickstarts": [
         "Use the package"
@@ -722,7 +937,18 @@
         "count": 5,
         "primary": "Hexalith.Works.Contracts",
         "inventorySource": "tools/release-packages.json",
-        "projectReadmes": []
+        "projectReadmes": [],
+        "ownerConfirmation": {
+          "status": "proposed",
+          "sourceRevision": "a6095e4eb9c459729a55b3a1724bddd18c4f3481",
+          "ids": [
+            "Hexalith.Works.Contracts",
+            "Hexalith.Works.Projections",
+            "Hexalith.Works.Reactor",
+            "Hexalith.Works.Server",
+            "Hexalith.Works.Testing"
+          ]
+        }
       },
       "appHost": null,
       "development": null,

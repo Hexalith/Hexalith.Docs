@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Use Git and Python 3.11 or later. Reading this repository and running the registry validator requires only the Docs checkout. The source audit also reads the first-level repositories in `.gitmodules`.
+Use Git and Python 3.12 or later. The offline checks use the Python standard library and a Docs Git checkout. The source audit also reads the 19 direct repositories in `.gitmodules` and a local Hexalith.BmadSkills checkout at `../bmadskills`.
 
 ## Set up
 
@@ -16,20 +16,44 @@ The documentation standard specifies the public pages. The registry records whic
 
 ## Build and test
 
-The guide is Markdown rendered by GitHub. Validate the registry offline after each change.
+The guide is Markdown rendered by GitHub. Run the offline checks after each change. They check the “Start here” links, rule table, registry and launch inventory together. CI runs these checks without submodules.
 
 ```sh
 python3 scripts/validate_registry.py
+python3 -m unittest discover -s scripts/tests
 ```
 
-To check every declared source path and release manifest against local files, initialize the direct dependencies and run the source check.
+For a source audit, initialize the direct dependencies once. Make sure the sibling BmadSkills repository contains the external commit listed by `--forecast`. The validator reads local Git objects and never fetches missing revisions.
 
 ```sh
 git -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init
 python3 scripts/validate_registry.py --check-sources
 ```
 
-The source check uses the available checkout and requires every declared direct module. The package inventory lists product package IDs. The primary package and quickstart selections are editorial proposals until approved. An empty package list means the registry has no product packages for that row. An empty quickstart list selects “Start here.” A null category or badge source awaits evidence. Paths for guides, AppHosts and containers refer to checked-in files. CI ownership describes the intended delivery owner. Each module's actual workflow determines current enforcement.
+The audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. The audit resolves rule IDs in the Builds checker and AI.Tools instructions against the standard.
+
+Release manifests identify packages and their projects. The audit rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification. List each package project's own nonempty `README.md` in `projectReadmes`. Only packages without a project README use the repository root README.
+
+## Review inventory and forecast capacity
+
+Run the workload forecast before scheduling reviews. Use `--check-catalog` as a separate publication check. It fails while any description, category or inventory awaits confirmation.
+
+```sh
+python3 scripts/validate_registry.py --forecast
+python3 scripts/validate_registry.py --check-sources --check-catalog
+```
+
+The JSON forecast lists open migrations, publishing repositories and package IDs awaiting verification. Proposed IDs count toward the workload. A pending empty inventory has an unknown count (`null`). The totals remain provisional while `inventoryComplete` is false. Use measured review, release and verification rates and the owners' available days to project finish dates.
+
+Only a maintainer records an owner's approval. In `packages.ownerConfirmation`, record `status` as `confirmed`, `sourceRevision` as the full approved commit SHA and `ids` as a separate copy of the exact approved package set. Missing confirmation, a changed set or a changed source requires fresh review. An exposure review supplies no package approval.
+
+For Docs, record the reviewed revision in a later commit with unchanged package inputs. The default check validates the evidence format, package set and ledger in a shallow checkout. Each of `--check-sources`, `--forecast` and `--check-catalog` also requires the approved Docs commit and its history locally to verify ancestry and unchanged package inputs.
+
+Keep the corresponding launch ledger row at `Pending (N proposed)` until approval. For zero proposed IDs, keep package evidence at `Pending`. After approval use `Confirmed (N)` and record `0 of N verified`. Only `Confirmed (0)` qualifies for `Not applicable`. Keep the migration open until inventory and verification are complete.
+
+For positive progress, write `1 of 2 verified v1.2.3 <sourceRevision> Package.One,Package.Two` in the verified republish count cell. Use the actual release version, full approved SHA and **all** approved IDs separated by commas without spaces. Reset credit when the revision or package set changes, even when the count stays the same.
+
+The primary package and quickstart selections are editorial proposals until approved. An empty quickstart list selects “Start here.” A null category or badge source awaits evidence. Paths for guides, AppHosts and containers refer to checked-in files. CI ownership describes the intended delivery owner. Each module's actual workflow determines current enforcement.
 
 ## Review a change
 

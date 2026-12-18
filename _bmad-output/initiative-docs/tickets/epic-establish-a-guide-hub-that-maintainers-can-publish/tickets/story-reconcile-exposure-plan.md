@@ -3,7 +3,7 @@ ticket: 1
 title: 'Story 1.1 — Reconcile exposure'
 type: 'chore'
 created: '2026-11-22'
-status: 'built'
+status: done
 baseline_revision: 'ffeade53bf39e1a65408029cb216e7902940ead4'
 review: quick
 review_source: pinned
@@ -22,6 +22,17 @@ Record aggregate scope, observed control states, role and review status in the e
 
 </frozen-after-approval>
 
+## Protection verification on 18 December 2026
+
+- [x] Resolve the outstanding target under the owner’s authorization. Verify each protection independently on 22 targets, refresh all 21 public revisions and reconcile the [frozen inventory](../../../launch-ledger.md#protection-verification-at-1838-utc). Both protections were enabled on all 22 targets.
+- [x] Record the security maintainer’s dated private disposition outside the candidate. The [final check](../../../launch-ledger.md#security-disposition-and-final-check) verified all 22 repository identities, both protections, all 21 public revisions and the exact candidate against the approved inventory. The approval excludes these notes.
+
+## Candidate recheck on 18 December 2026
+
+- [x] Recheck both controls across 22 targets and reconcile all 21 public tips since 14:38 UTC. The [16:37 UTC ledger entry](../../../launch-ledger.md#candidate-recheck-at-1637-utc) records the results. The [exposure review](../exposure-review.md#candidate-recheck-at-1637-utc) distinguishes changes since the cutoff from changes beyond the pins.
+- [x] Verify the frozen commit, its parent, three planning changes, 19 pins and the external state-file pairs. Retain the exact revision and every parent comparison in the private handoff. These follow-up notes are outside the candidate.
+- [x] Resolve the outstanding verification and refresh the inventory. The [18:38 UTC check](#protection-verification-on-18-december-2026) records the result and the remaining decision.
+
 ## Follow-up on 18 December 2026
 
 - [x] Engineering applied the owner-authorized settings changes on two targets after checking the private record and live states. Independent authenticated GitHub reads from 14:33:05 to 14:33:16 UTC covered all 22 targets. For each control, 21 enabled, zero disabled, one unverified. Keep all target details private.
@@ -29,7 +40,7 @@ Record aggregate scope, observed control states, role and review status in the e
 - [x] Reconcile the [14:38 UTC cutoff](../../../launch-ledger.md#public-inventory-cutoff-at-1438-utc), including the 23 additional history-only paths.
 - [x] Update the [launch ledger](../../../launch-ledger.md#exposure-reconciliation-on-18-december-2026) and [exposure review](../exposure-review.md#reconciliation-on-18-december-2026) with aggregate results and the open decision.
 - [x] Prepare the local Docs candidate with three changed planning records and 19 unchanged gitlinks. Its exact SHA and final planning comparison belong in the private record outside this commit.
-- [ ] Verify both controls on the outstanding target and recheck all 22 before closure. The security maintainer must review intervening content and record a dated disposition for the exact candidate privately. The gate remains open.
+- [x] Verify both controls on the outstanding target. The [18:38 UTC check](#protection-verification-on-18-december-2026) covers the full set and lists the remaining human review.
 
 ## 18 December 2026 reconciliation
 

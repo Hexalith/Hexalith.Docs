@@ -1,5 +1,7 @@
 # Publication exposure review
 
+**18 December 2026.** The security maintainer approved the exact Docs candidate and reviewed inventory in a dated private record. The [final verification](../../launch-ledger.md#security-disposition-and-final-check) matched all 21 public revisions and both controls on all 22 targets. This closes the exposure review for that candidate. The earlier open results below describe the checks before approval.
+
 **22 November 2026.** The project owner, acting as security maintainer, signed off on published Docs commit `98f268b5dc331766a39ac25e8c980c45a858a23a`. Docs was private during the original inventory of 20 public repositories and Docs. Each disposition, remediation decision and credential-owner follow-up belongs in the private review record. The launch ledger identifies the inventoried revisions, aggregate results for both GitHub protections and the publication decision. [Launch ledger](../../launch-ledger.md#exposure-review-on-22-november-2026)
 
 ## BmadSkills state files
@@ -61,9 +63,25 @@ At the [14:38 UTC cutoff](../../launch-ledger.md#public-inventory-cutoff-at-1438
 
 The owner-only evidence outside the checkout retains both folder counts per revision and each affected version for private review. The security maintainer must review already-public content and intervening versions immediately, including versions later replaced or removed, and handle dispositions and credential-owner follow-up privately. Final sign-off remains pending.
 
+### Candidate recheck at 16:37 UTC
+
+Engineering verified the three December archive digests and the frozen Docs commit against the private candidate record. Public Docs remained at its parent. The candidate changed three planning records, retained 37 entries in `_bmad/` and 76 in `_bmad-output/`, and preserved all 19 gitlinks. Engineering reverified the 53 original and backup pairs at the unchanged external revision.
+
+The [16:37 UTC ledger entry](../../launch-ledger.md#candidate-recheck-at-1637-utc) covers the public changes since 14:38 UTC. Separately, comparing the candidate’s 19 gitlinks to the corresponding public tips yielded 111 additions, 75 modifications, 15 removals and 1,712 history-only paths across 489 commits and 582 parent comparisons. These ranges overlap the cutoff comparison. Review every version privately, including intermediate versions of paths that also changed at the endpoints.
+
+**Gate open.** One result for each control remains unverified. The private handoff identifies the owner action and the exact candidate. The security maintainer’s review and dated disposition are pending. This follow-up is outside that candidate.
+
+### Protection verification at 18:38 UTC
+
+Engineering [verified both controls on all 22 targets](../../launch-ledger.md#protection-verification-at-1838-utc) and checked all 21 public tips. The frozen Docs candidate still changes three planning records, with 37 entries in `_bmad/` and 76 in `_bmad-output/`. All 19 gitlinks and the 53 original and backup pairs matched the earlier inventory.
+
+Comparing the 19 pins with their public tips yielded 112 additions, 79 modifications, 15 removals and 1,712 history-only paths across 515 commits and 609 parent comparisons. This range overlaps the ledger’s interval. The private handoff links the earlier inventories and includes a consolidated register of revisions, parent comparisons and affected versions.
+
+**Gate open.** The security maintainer still owns the content review, remediation decisions and dated disposition. Refresh all controls and tips immediately before closure and reconcile any changes.
+
 ### Recheck and close
 
-Before decompressing each private record, verify its SHA-256 against the corresponding ledger digest for the [initial inventory](../../launch-ledger.md#initial-check-at-1245-utc), the [follow-up](../../launch-ledger.md#follow-up-at-1433-utc) or the [cutoff](../../launch-ledger.md#public-inventory-cutoff-at-1438-utc). Resolve the revisions for all 21 repositories from these records and check the counts for both planning folders at each endpoint.
+Before decompressing each private record, verify its SHA-256 against the corresponding ledger digest for the [initial inventory](../../launch-ledger.md#initial-check-at-1245-utc), the [follow-up](../../launch-ledger.md#follow-up-at-1433-utc), the [cutoff](../../launch-ledger.md#public-inventory-cutoff-at-1438-utc), the [candidate recheck](../../launch-ledger.md#candidate-recheck-at-1637-utc), the [18:27 check](../../launch-ledger.md#sign-off-check-at-1827-utc) or the [18:38 check](../../launch-ledger.md#protection-verification-at-1838-utc). Resolve the revisions for all 21 repositories from these records and check the counts for both planning folders at each endpoint.
 
 The security maintainer must privately record the review status and remediation outcome for every reviewed repository revision, including unchanged revisions and those with no planning changes.
 

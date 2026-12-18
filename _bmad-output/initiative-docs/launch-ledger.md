@@ -2,29 +2,29 @@
 
 Baseline on 20 November 2026. Public documentation must not link to this planning record. The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. An empty acceptance date means the gate is open. No repository has been accepted for Level 1 by this course correction.
 
-| Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Verified republish count |
-| --- | --- | --- | --- | --- |
-| Hexalith.AI.Tools | Pending | Pending | Unverified | Not applicable |
-| Hexalith.Agents | Pending | Pending | Unverified | 0 of 6 verified |
-| Hexalith.BmadSkills | Pending | Pending | Unverified | Not applicable |
-| Hexalith.Builds | Pending | Pending | Unverified | 0 of 2 verified |
-| Hexalith.ChatBot | Pending | Pending | Unverified | 0 of 3 verified |
-| Hexalith.CiCd | Pending | Pending | Unverified | Not applicable |
-| Hexalith.Commons | Pending | Pending | Unverified | 0 of 12 verified |
-| Hexalith.Conversations | Pending | Pending | Unverified | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Not applicable |
-| Hexalith.EventStore | Pending | Pending | Unverified | 0 of 14 verified |
-| Hexalith.Folders | Pending | Pending | Unverified | 0 of 5 verified |
-| Hexalith.FrontComposer | Pending | Pending | Unverified | 0 of 8 verified |
-| Hexalith.McpCli | Pending | Pending | Unverified | 0 of 2 verified |
-| Hexalith.Memories | Pending | Pending | Unverified | 0 of 10 verified |
-| Hexalith.Parties | Pending | Pending | Unverified | 0 of 11 verified |
-| Hexalith.Platform | Pending | Pending | Unverified | Not applicable |
-| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | 0 of 2 verified |
-| Hexalith.Projects | Pending | Pending | Unverified | 0 of 5 verified |
-| Hexalith.Tenants | Pending | Pending | Unverified | 0 of 5 verified |
-| Hexalith.Timesheets | Pending | Pending | Unverified | 0 of 6 verified |
-| Hexalith.Works | Pending | Pending | Unverified | 0 of 5 verified |
+| Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Owner inventory review | Verified republish count |
+| --- | --- | --- | --- | --- | --- |
+| Hexalith.AI.Tools | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.Agents | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
+| Hexalith.BmadSkills | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.Builds | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
+| Hexalith.ChatBot | Pending | Pending | Unverified | Pending (3 proposed) | 0 of 3 verified |
+| Hexalith.CiCd | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.Commons | Pending | Pending | Unverified | Pending (12 proposed) | 0 of 12 verified |
+| Hexalith.Conversations | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
+| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.EventStore | Pending | Pending | Unverified | Pending (14 proposed) | 0 of 14 verified |
+| Hexalith.Folders | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
+| Hexalith.FrontComposer | Pending | Pending | Unverified | Pending (8 proposed) | 0 of 8 verified |
+| Hexalith.McpCli | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
+| Hexalith.Memories | Pending | Pending | Unverified | Pending (10 proposed) | 0 of 10 verified |
+| Hexalith.Parties | Pending | Pending | Unverified | Pending (11 proposed) | 0 of 11 verified |
+| Hexalith.Platform | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
+| Hexalith.Projects | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
+| Hexalith.Tenants | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
+| Hexalith.Timesheets | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
+| Hexalith.Works | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
 
 ## Pilot evidence on 20 November 2026
 
@@ -177,7 +177,7 @@ At the fetched public tips, 17 repositories were ahead of the current Docs pins.
 
 ## Exposure reconciliation on 18 December 2026
 
-**Gate open.** The [follow-up](#follow-up-at-1433-utc) left one result unverified for each control. Private content review and final Docs sign-off remain pending.
+**Approved for the exact candidate only.** The [security disposition and final check](#security-disposition-and-final-check) cover the [18:38 UTC inventory](#protection-verification-at-1838-utc).
 
 ### Initial check at 12:45 UTC
 
@@ -226,11 +226,53 @@ The local Docs candidate changes three planning records and retains all 19 gitli
 
 The security maintainer must [review intervening versions](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md#reconciliation-on-18-december-2026) immediately, including already-public material. Recheck all controls and reconcile any changes after the cutoff before sign-off. Once both controls are verified enabled on all 22 targets, the security maintainer records a dated disposition for the exact Docs SHA privately. The Docs maintainer must match that SHA immediately before changing visibility.
 
+### Candidate recheck at 16:37 UTC
+
+On 18 December 2026, engineering rechecked all 22 targets with authenticated GitHub reads from 16:37:05 to 16:37:20 UTC. The results matched the 16:34 UTC check.
+
+| Control | Verified enabled | Verified disabled | Unverified |
+| --- | ---: | ---: | ---: |
+| Secret scanning | 21 | 0 | 1 |
+| Push protection | 21 | 0 | 1 |
+
+Engineering read all 21 public `main` tips from 16:37:20 to 16:37:31 UTC. Since the [14:38 UTC cutoff](#public-inventory-cutoff-at-1438-utc), 17 advanced. Across 83 commits and 100 parent comparisons, 23 planning paths were added, 19 changed and none were removed. Another 21 changed only in history. The public trees contain **129,652 entries** (689 in `_bmad/` and 128,963 in `_bmad-output/`).
+
+Public Docs still matched the candidate’s parent. Engineering verified the candidate’s three changed planning records, all 19 unchanged gitlinks and **129,556 pinned entries**. This follow-up is outside the frozen commit. The private compressed record binds the exact candidate, public revisions, folder counts, versions and control checks to SHA-256 `516a618d7663a1269aa09baffce42a2c7b6dcabe6802d35b0e275e1ac6fb5385`.
+
+The security maintainer must [review the intervening versions](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md#candidate-recheck-at-1637-utc) and resolve the remaining verification with the organization owner. Refresh settings and public tips before disposition. A commit incorporating this follow-up requires a fresh comparison and its own disposition.
+
+### Sign-off check at 18:27 UTC
+
+On 18 December 2026, engineering rechecked all 22 targets from 18:27:34 to 18:27:46 UTC. For secret scanning and push protection separately, 21 were enabled, zero disabled and one unverified. The security maintainer’s disposition remains pending.
+
+Engineering read all 21 public tips from 18:27:46 to 18:27:54 UTC. Since [16:37 UTC](#candidate-recheck-at-1637-utc), seven advanced across 22 commits and 23 parent comparisons. Six planning paths changed, with no additions, removals or history-only paths. The public total remained 129,652. The frozen Docs candidate and its 19 pins are unchanged. The updated private archive includes the intervening versions and has SHA-256 `14af5b8de97801635c0e8ace5d2861f9de1098c34157b378315b787b790e0a5b` over the compressed bytes.
+
+### Protection verification at 18:38 UTC
+
+On 18 December 2026, after the owner-authorized changes, engineering read each repository’s settings from 18:37:54 to 18:38:08 UTC. A separate paginated organization listing confirmed the same 22 identities and both effective values.
+
+| Control | Verified enabled | Verified disabled | Unverified |
+| --- | ---: | ---: | ---: |
+| Secret scanning | 22 | 0 | 0 |
+| Push protection | 22 | 0 | 0 |
+
+Engineering read all 21 public `main` tips from 18:38:08 to 18:38:17 UTC. Since the [18:27 UTC check](#sign-off-check-at-1827-utc), one branch advanced by four commits. Four parent comparisons yielded one added planning path and four modified paths, with no removals or history-only paths. The public total reached **129,653 entries** (689 in `_bmad/` and 128,964 in `_bmad-output/`).
+
+The frozen candidate still contains **129,556 entries** across the 21 inventoried revisions. Public Docs remained at its parent. The private archive binds the candidate, pins, public revisions, intervening versions and control evidence to SHA-256 `41cb85b3d0612f3bf95d9aba15829aaaa40359e1f543a6d1e7e595032c694a42` over the compressed bytes. These notes are outside the candidate. Follow the [private review procedure](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md#recheck-and-close) before closing the gate.
+
+### Security disposition and final check
+
+On 18 December 2026 at 18:46:39 UTC, the security maintainer approved continued public visibility of the reviewed material and publication of Docs `51cf747a2f33f9d6f19cf5e180119d8575cb1855` only. The dated private decision binds that commit to the [18:38 UTC inventory digest](#protection-verification-at-1838-utc) and covers all 21 inventories, intervening versions and 53 state-file pairs.
+
+Engineering verified both protections on all 22 repository identities from 18:46:56 to 18:47:11 UTC. All 21 public tips checked from 18:47:11 to 18:47:24 UTC matched the approved inventory. The candidate tree, parent and 19 gitlinks also matched. Public Docs remained at the candidate’s parent.
+
+The Docs maintainer must match the publication SHA to the approved commit immediately before publication. These follow-up notes are outside that commit. Any different commit requires fresh reconciliation and a new disposition.
+
 ## Publication and release decisions
 
 | Gate | Evidence required | Owner | State |
 | --- | --- | --- | --- |
-| Exposure review | [18 December inventory and control checks](#exposure-reconciliation-on-18-december-2026) | Security maintainer | Open. The [November approvals](#exposure-review-on-22-november-2026) cover the published Docs revision, inventoried follow-up revisions and external BmadSkills files. One result per control remains unverified. Private content review and revision sign-off are pending. |
+| Exposure review | [18 December disposition and verification](#security-disposition-and-final-check) | Security maintainer | Approved for the recorded Docs commit and inventory only. Both protections verified on all 22 targets. |
 | Registry and public hub | Confirmed module descriptions and categories, signed-out link check | Docs maintainer | Overview, standard and registry verified signed out. Maintainer confirmation of registry content remains pending. |
 | Hosted pilot checks | Compatible Builds release delivered by CiCd with pilot warning settings, then accepted fail-mode run | CiCd maintainer | Pending release and delivery |
 | Public packages | Approved mapping and release version, archive content and rendered page checked for each ID | Pilot release maintainers | Awaiting republish |
