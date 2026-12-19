@@ -4,27 +4,27 @@ Baseline on 20 November 2026. Public documentation must not link to this plannin
 
 | Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Owner inventory review | Verified republish count |
 | --- | --- | --- | --- | --- | --- |
-| Hexalith.AI.Tools | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.Agents | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.BmadSkills | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.Builds | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.ChatBot | Pending | Pending | Unverified | Pending (3 proposed) | 0 of 3 verified |
-| Hexalith.CiCd | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.Commons | Pending | Pending | Unverified | Pending (12 proposed) | 0 of 12 verified |
-| Hexalith.Conversations | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.EventStore | Pending | Pending | Unverified | Pending (14 proposed) | 0 of 14 verified |
-| Hexalith.Folders | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.FrontComposer | Pending | Pending | Unverified | Pending (8 proposed) | 0 of 8 verified |
-| Hexalith.McpCli | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.Memories | Pending | Pending | Unverified | Pending (10 proposed) | 0 of 10 verified |
-| Hexalith.Parties | Pending | Pending | Unverified | Pending (11 proposed) | 0 of 11 verified |
-| Hexalith.Platform | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.Projects | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.Tenants | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
-| Hexalith.Timesheets | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.Works | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
+| Hexalith.AI.Tools | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Agents | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.BmadSkills | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Builds | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.ChatBot | Pending | Pending | Unverified | Confirmed (3) | 0 of 3 verified |
+| Hexalith.CiCd | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Commons | Pending | Pending | Unverified | Confirmed (12) | 0 of 12 verified |
+| Hexalith.Conversations | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
+| Hexalith.Docs | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.EventStore | Pending | Pending | Unverified | Confirmed (14) | 0 of 14 verified |
+| Hexalith.Folders | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.FrontComposer | Pending | Pending | Unverified | Confirmed (8) | 0 of 8 verified |
+| Hexalith.McpCli | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.Memories | Pending | Pending | Unverified | Confirmed (10) | 0 of 10 verified |
+| Hexalith.Parties | Pending | Pending | Unverified | Confirmed (11) | 0 of 11 verified |
+| Hexalith.Platform | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.Projects | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.Tenants | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
+| Hexalith.Timesheets | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.Works | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
 
 ## Pilot evidence on 20 November 2026
 

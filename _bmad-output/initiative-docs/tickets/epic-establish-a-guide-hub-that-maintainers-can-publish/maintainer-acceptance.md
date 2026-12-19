@@ -2,15 +2,17 @@
 
 **18 December 2026 · Owner review complete for all 21 repositories.** The maintainer approved the descriptions, categories and package scope without exceptions, then explicitly affirmed authority and approval for all 21 inventories, including the five empty sets and the external BmadSkills revision. The approval applies to the [exact IDs and source revisions below](#exact-package-ids-and-readmes). It grants no release or publication authority.
 
-The reviewed [registry](../../../../docs/module-registry.json) with the agreed wording and categories had SHA-256 `2224dde69eb6b3edfd0f72412f407d0f58a9eb83986ec261201dd78944fe1c01`. Adding the 21 proposed `packages.ownerConfirmation` records gives SHA-256 `f245475d3302c4887b3214f2c264bdab91172b2fde246d5d9181d9118b0033bf`. Each record preserves an independent copy of the approved IDs and full source revision. The [story](tickets/story-publish-the-standard-and-inventory-plan.md) remains open until the maintainer records the confirmations and the publication checks pass.
+The maintainer confirmed the reviewed values after Docs proposal commit `e1e621340fb80cdd38761f0910e87db2f8822a9b`. Under AD-16, only a maintainer commit records these confirmations. The [publication gate](#maintainer-recording-steps) remains open.
 
-| Decision | Owner-approved scope | Remaining action |
+The reviewed [registry](../../../../docs/module-registry.json) with the agreed wording and categories had SHA-256 `2224dde69eb6b3edfd0f72412f407d0f58a9eb83986ec261201dd78944fe1c01`. Adding the 21 proposed `packages.ownerConfirmation` records gives SHA-256 `f245475d3302c4887b3214f2c264bdab91172b2fde246d5d9181d9118b0033bf`. The registry with only the 59 status changes below has SHA-256 `013f0e7dd6e35bec18d56b68728c01a6644febca66f9bb30a3b0116ed42bfca2`. All package IDs, source revisions, descriptions, categories and badge keys match the proposal.
+
+| Decision | Owner-approved scope | Prepared for the maintainer commit |
 | --- | --- | --- |
-| 21 descriptions | Retain 13 sentences and use the eight [wording changes](#wording-changes) below. | Record the 21 description confirmations. |
-| 17 categories | Retain 12 proposals and fill five blanks. With the four existing classifications, the split is 9 business and 12 technical. | Record the 17 new category confirmations. |
-| 16 nonempty inventories | Keep **103 exact IDs**, up from 101 at the Docs baseline. Prioritize [Commons](#commons) (12) and [PolymorphicSerializations](#polymorphicserializations) (2). | Record the approvals and retain zero verified republishes. |
-| Five empty inventories | AI.Tools, BmadSkills, CiCd, Docs and Platform each have an approved `[]` at the revision listed below. | Apply package exemptions when recording the confirmations. |
-| Acceptance and publication | No commit, push, release or publication was authorized. | Follow the [maintainer recording steps](#maintainer-recording-steps) and the separate publication process. |
+| 21 descriptions | Retain 13 sentences and use the eight [wording changes](#wording-changes) below. | 21 descriptions confirmed. |
+| 17 categories | Retain 12 proposals and fill five blanks. With the four existing classifications, the split is 9 business and 12 technical. | 17 category confirmations added. |
+| 16 nonempty inventories | Keep **103 exact IDs**, up from 101 at the Docs baseline. Prioritize [Commons](#commons) (12) and [PolymorphicSerializations](#polymorphicserializations) (2). | 16 sets confirmed, zero verified republishes. |
+| Five empty inventories | AI.Tools, BmadSkills, CiCd, Docs and Platform each have an approved `[]` at the revision listed below. | Five package exemptions recorded. |
+| Acceptance and publication | The owner approved the inventory and catalog. | Security review and publication authorization remain separate. |
 
 ## Consolidated review
 
@@ -70,7 +72,7 @@ The [overview](../../../../docs/overview.md) distinguishes ownership of business
 ## Inventory decisions
 
 1. **Start with the pilots.** Review the 12 Commons and two PolymorphicSerializations IDs below against their pinned sources. Keep both at zero verified republishes. Earlier pilot runs in the ledger are separate from release and gallery evidence.
-2. **Include both approved additions.** The Folders and Projects release manifests each list six packages. Both include `EventStoreExtensions` and both projects use the repository README. Each committed registry row has five. The working proposal adds one to each, with no removals.
+2. **Include both approved additions.** The Folders and Projects release manifests each list six packages. The Docs baseline listed five each. The proposal commit added both `EventStoreExtensions` IDs with no removals. Both projects use the repository README.
 3. **Use the approved release boundaries.** The [Folders packer][src15] follows its [manifest contract][src16]. [Hexalith.Folders.Cli][src17] and [Hexalith.Folders.ServiceDefaults][src18] declare packability outside that list. [Hexalith.Parties.UI][src19] also declares packability, while the [Parties packer][src20] and manifest agree on eleven other IDs. The approved sets contain six and eleven IDs respectively. If separate publishing evidence changes either set, renew the approval.
 4. **Preserve legacy coverage.** Keep manifest-listed compatibility IDs in scope, including EventStore.Admin.Cli, FrontComposer.Mcp, Memories.Cli and Memories.Mcp. Use an obsolescence notice for frozen surfaces and direct readers to McpCli. Check the named local developer-tool exception for FrontComposer.Cli separately. Do not infer publication from a CLI or MCP project name.
 5. **Preserve the five approved empty sets.** AI.Tools supplies contributor instructions, CiCd manages workflows and Docs supplies the guide hub. Platform hosts modules. Its [Hexalith.Platform.Custody][src21] and [Hexalith.Platform.Identity][src22] project files omit an explicit `IsPackable` setting. Neither appears in the approved inventory. The owner explicitly approved BmadSkills external source `c0b2171aa205ba2743413a7e61732a16762d4b8b` **and** the exact set `[]`. Repeat the source audit and obtain fresh approval for any replacement revision.
@@ -86,7 +88,7 @@ The 103 package links point to project files. **19** use a project README and **
 
 [Source tree][src23] `7a3614d04561da0da044d9b26eff6011333880e7` · [README][src24] · [Contributor guidance][src25]
 
-Owner approved `[]` at this revision. Package exemption awaits the maintainer entry.
+Owner approved `[]` at this revision. Package verification is inapplicable at this revision.
 
 ### Agents
 
@@ -105,7 +107,7 @@ Owner approved `[]` at this revision. Package exemption awaits the maintainer en
 
 [Source tree][src35] `c0b2171aa205ba2743413a7e61732a16762d4b8b` · [Workflow directories][src36]
 
-Owner approved `[]` at this revision. Package exemption awaits the maintainer entry.
+Owner approved `[]` at this revision. Package verification is inapplicable at this revision.
 
 ### Builds
 
@@ -130,7 +132,7 @@ Owner approved `[]` at this revision. Package exemption awaits the maintainer en
 
 [Source tree][src47] `e559db1ac9fe8cc275b3c85261497257fd8ac8e4` · [README][src48] · [Workflows][src49]
 
-Owner approved `[]` at this revision. Package exemption awaits the maintainer entry.
+Owner approved `[]` at this revision. Package verification is inapplicable at this revision.
 
 ### Commons
 
@@ -167,7 +169,7 @@ Owner approved `[]` at this revision. Package exemption awaits the maintainer en
 
 [Source tree][src80] `51cf747a2f33f9d6f19cf5e180119d8575cb1855` · [README][src81] · [Documentation checks][src82]
 
-Owner approved `[]` at this revision. Package exemption awaits the maintainer entry.
+Owner approved `[]` at this revision. Package verification is inapplicable at this revision.
 
 ### EventStore
 
@@ -266,7 +268,7 @@ Owner approved `[]` at this revision. Package exemption awaits the maintainer en
 
 [Source tree][src164] `7f79f5e4fbd17ccaba923e78a0f2b304ab6cb4c8` · [README][src1] · [Host projects][src165]
 
-Owner approved `[]` at this revision. Package exemption awaits the maintainer entry.
+Owner approved `[]` at this revision. Package verification is inapplicable at this revision.
 
 ### PolymorphicSerializations
 
@@ -329,16 +331,17 @@ Owner approved `[]` at this revision. Package exemption awaits the maintainer en
 
 ## Checks and remaining gates
 
+The results and validator limits below describe the 18 December review. The [follow-up verification](tickets/story-publish-the-standard-and-inventory-plan.md#follow-up-verification-on-19-december-2026) covers the revised validator. It treats this working tree as a preview and requires a committed candidate for the catalog check.
+
 The [decision rules](../../architecture-docs-2026-11-11/architecture-docs-2026-11-11.md) and [maintainer instructions](../../../../docs/development.md) govern the registry and ledger. The catalog gate reads recorded confirmations from the registry.
 
-- The offline and pinned-source checks passed for all 21 rows. All 35 tests and `git diff --check` passed. The visible rule table contains 15 unique IDs.
-- Until the maintainer records the confirmations, the forecast has 21 pending inventories, 21 open migrations, 16 potential publishers, 103 IDs awaiting verification and five unknown counts.
-- `run-with-temp python3 scripts/validate_registry.py --check-sources --check-catalog` exited 1. All 21 description and inventory statuses still await the maintainer commit. The four existing categories remain unchanged.
-- The [story evidence](tickets/story-publish-the-standard-and-inventory-plan.md#acceptance-evidence-on-18-december-2026) records earlier signed-out checks of the 101-ID version. A changed candidate needs reconciliation, a security disposition for that exact commit, separate publication authority and signed-out checks of the overview, standard and registry after publication. Recheck the approved catalog against that candidate. Record its SHA in subsequent evidence.
+- Offline, pinned-source and catalog checks passed for all 21 rows in the working tree. All 35 tests and `git diff --check` passed. The visible rule table contains 15 unique IDs.
+- The approved scope contains five exemptions, 103 IDs awaiting verification across 16 repositories and 21 open migrations. All 21 inventories are resolved at their recorded source revisions.
+- The [signed-out recheck](tickets/story-publish-the-standard-and-inventory-plan.md#acceptance-evidence-on-18-december-2026) found the 103-ID proposal on public main. The security maintainer must review continued visibility of that revision now. The confirmed registry still needs its own security disposition and signed-out verification.
 
 ### Validator limits found during review
 
-These checks were reproduced separately. They do not change the proposed 103 IDs. Address them before relying on automated acceptance for later revisions.
+The additional checks below support this specific inventory. Address the validator limits before relying on automated acceptance for later revisions.
 
 | Check | Finding | Evidence for this snapshot |
 | --- | --- | --- |
@@ -349,12 +352,9 @@ These checks were reproduced separately. They do not change the proposed 103 IDs
 
 ### Maintainer recording steps
 
-The owner decisions are complete. Under AD-16, only a maintainer commit can set the formal confirmation statuses.
-
-1. Check that the source revisions and ID sets still match the approved snapshot. For Docs, retain the listed earlier commit if its package inputs remain unchanged.
-2. In the registry, set the 21 description statuses, 17 proposed category statuses and 21 inventory confirmation statuses to `confirmed`. Preserve the existing four category confirmations and badge keys.
-3. In the [launch ledger](../../launch-ledger.md), record `Confirmed (N)` for the 16 nonempty sets and keep `0 of N verified`. For the five empty sets record `Confirmed (0)` and `Not applicable`. Keep all migrations open.
-4. Run `run-with-temp python3 scripts/validate_registry.py --check-sources --check-catalog --forecast`. Expect zero pending inventories, five package exemptions, 103 IDs awaiting verification and 21 open migrations.
+1. **Docs maintainer.** Commit only the [registry](../../../../docs/module-registry.json), [launch ledger](../../launch-ledger.md), this review and the [open story](tickets/story-publish-the-standard-and-inventory-plan.md). Freeze that commit. Run `run-with-temp python3 scripts/validate_registry.py --check-sources --check-catalog --forecast` again on it. The 19 gitlinks and Docs package inputs are unchanged since the baseline. Renew inventory approval if an approved source or package set changes.
+2. **Security maintainer.** The [previous disposition](../../launch-ledger.md#security-disposition-and-final-check) covers only `51cf747a2f33f9d6f19cf5e180119d8575cb1855`. Follow the [private review procedure](exposure-review.md#recheck-and-close) for the proposal and the frozen commit. Reconcile both planning folders through every intervening revision and parent, all 19 pins and all 21 public tips. Verify secret scanning and push protection independently on all 22 targets. Record the review, any remediation and the dated disposition for the exact SHA privately outside the candidate.
+3. **Docs maintainer.** Obtain separate publication authorization. Immediately before publication, recheck the approved inventory, protections and public tips and match the publication SHA to the signed-off SHA. A different commit requires fresh reconciliation and disposition. After publication, follow all three Start here links signed out and verify the overview, standard and 103-ID registry against that commit. Record the served revision and results in later evidence.
 
 [src1]: https://github.com/Hexalith/Hexalith.Platform/blob/7f79f5e4fbd17ccaba923e78a0f2b304ab6cb4c8/README.md
 [src2]: https://github.com/Hexalith/Hexalith.Agents/blob/423076ab60bd143cff32272e155f016274e75b1c/src/Hexalith.Agents.Contracts/Agent/Commands/CreateAgent.cs

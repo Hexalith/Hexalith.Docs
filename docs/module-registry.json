@@ -5,9 +5,9 @@
       "name": "Hexalith.AI.Tools",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Shared instructions and workflows guide AI coding agents working on Hexalith repositories.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the tool"
       ],
@@ -18,7 +18,7 @@
         "inventorySource": null,
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "7a3614d04561da0da044d9b26eff6011333880e7",
           "ids": []
         }
@@ -38,9 +38,9 @@
       "name": "Hexalith.Agents",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Agents lets teams configure AI agents, control access to models and review proposed replies.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package"
       ],
@@ -58,7 +58,7 @@
         "inventorySource": "eng/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "423076ab60bd143cff32272e155f016274e75b1c",
           "ids": [
             "Hexalith.Agents",
@@ -85,9 +85,9 @@
       "name": "Hexalith.BmadSkills",
       "checkout": "external",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "BmadSkills provides BMAD workflows for creating, extending and migrating Hexalith modules.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the tool"
       ],
@@ -98,7 +98,7 @@
         "inventorySource": null,
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "c0b2171aa205ba2743413a7e61732a16762d4b8b",
           "ids": []
         }
@@ -118,9 +118,9 @@
       "name": "Hexalith.Builds",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Builds supplies shared build tools, package configuration and release workflows for Hexalith modules.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the tool"
       ],
@@ -134,7 +134,7 @@
         "inventorySource": "https://github.com/Hexalith/Hexalith.Builds/releases/download/v6.3.1/hexalith-package-publication.v1.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "94e0d13a358b8e945fd20245eb46043a36fbde36",
           "ids": [
             "Hexalith.Builds.Evidence.Cli",
@@ -157,9 +157,9 @@
       "name": "Hexalith.ChatBot",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "ChatBot links incoming email to projects and lets reviewers correct those links.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -175,7 +175,7 @@
         "inventorySource": "src",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "a0a1f6d5ce9cf15e89bfc049a94021e1d9e610d1",
           "ids": [
             "Hexalith.ChatBot.Client",
@@ -201,7 +201,7 @@
       "category": "technical",
       "categoryStatus": "confirmed",
       "description": "CiCd delivers and maintains CI and release policy for participating Hexalith repositories.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [],
       "packages": {
         "ids": [],
@@ -210,7 +210,7 @@
         "inventorySource": null,
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "e559db1ac9fe8cc275b3c85261497257fd8ac8e4",
           "ids": []
         }
@@ -230,9 +230,9 @@
       "name": "Hexalith.Commons",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Commons provides reusable .NET utilities for strings, identifiers, configuration and other shared concerns.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package"
       ],
@@ -263,7 +263,7 @@
           "src/libraries/Hexalith.Commons/README.md"
         ],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "43c6a4dbf274f9ac2e7e1a292eeb3e01a3775716",
           "ids": [
             "Hexalith.Commons",
@@ -296,9 +296,9 @@
       "name": "Hexalith.Conversations",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Conversations manages messages, participants and retention rules for each tenant.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -318,7 +318,7 @@
           "src/Hexalith.Conversations.Contracts/README.md"
         ],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "cb6e54665b737b36cc07a91fda9cdadc1dfa135e",
           "ids": [
             "Hexalith.Conversations",
@@ -346,7 +346,7 @@
       "category": "technical",
       "categoryStatus": "confirmed",
       "description": "Hexalith Docs explains how the modules fit together and how to write and check their documentation.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [],
       "packages": {
         "ids": [],
@@ -355,7 +355,7 @@
         "inventorySource": null,
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "51cf747a2f33f9d6f19cf5e180119d8575cb1855",
           "ids": []
         }
@@ -375,9 +375,9 @@
       "name": "Hexalith.EventStore",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "EventStore provides the event-sourced runtime and SDK used by Hexalith modules.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -404,7 +404,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "a4790079368b969986f846cf5bb7742aa775b676",
           "ids": [
             "Hexalith.EventStore.Admin.Abstractions",
@@ -439,9 +439,9 @@
       "name": "Hexalith.Folders",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Folders lets teams organize files, link repositories and control access within a tenant.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -460,7 +460,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "6c01fad3700336f55f53cb979e557488dc4a2079",
           "ids": [
             "Hexalith.Folders",
@@ -487,9 +487,9 @@
       "name": "Hexalith.FrontComposer",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "FrontComposer generates Blazor forms and views from annotated .NET types.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -513,7 +513,7 @@
           "src/Hexalith.FrontComposer.Testing/README.md"
         ],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "bd07c121e3f8e97a8a600ddbd600132ed340a5a2",
           "ids": [
             "Hexalith.FrontComposer.Cli",
@@ -544,7 +544,7 @@
       "category": "technical",
       "categoryStatus": "confirmed",
       "description": "McpCli exposes registered Hexalith operations to command-line users and MCP clients.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the tool"
       ],
@@ -558,7 +558,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "881daa6fd9e1a5262f64569c3cf18f0b8aa475bd",
           "ids": [
             "Hexalith.McpCli",
@@ -583,7 +583,7 @@
       "category": "technical",
       "categoryStatus": "confirmed",
       "description": "Memories stores and retrieves tenant-scoped knowledge for Hexalith applications.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -617,7 +617,7 @@
           "src/Hexalith.Memories.Telemetry/README.md"
         ],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "ec5e505b574b55356d3a66bf34e29c38ab5a8ee9",
           "ids": [
             "Hexalith.Memories.Aspire",
@@ -648,9 +648,9 @@
       "name": "Hexalith.Parties",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Parties manages the people and organizations represented in a tenant.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -674,7 +674,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "4bc70be73b57ff629cdcb706697cf618de2bfba5",
           "ids": [
             "Hexalith.Parties.AdminPortal",
@@ -706,9 +706,9 @@
       "name": "Hexalith.Platform",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Platform composes Hexalith modules and their infrastructure into local environments.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Run it"
       ],
@@ -719,7 +719,7 @@
         "inventorySource": null,
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "7f79f5e4fbd17ccaba923e78a0f2b304ab6cb4c8",
           "ids": []
         }
@@ -739,9 +739,9 @@
       "name": "Hexalith.PolymorphicSerializations",
       "checkout": "direct",
       "category": "technical",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "PolymorphicSerializations adds type-aware JSON serialization and source generation to .NET applications.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package"
       ],
@@ -755,7 +755,7 @@
         "inventorySource": "src/libraries",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "d00a0423b021ad2999b6c91276d1e3cc4ec37230",
           "ids": [
             "Hexalith.PolymorphicSerializations",
@@ -778,9 +778,9 @@
       "name": "Hexalith.Projects",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Projects provides tenant-scoped project workspaces for Hexalith applications.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -799,7 +799,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "fa955a4591973150a86a8727ed65249548a4a2cb",
           "ids": [
             "Hexalith.Projects",
@@ -826,9 +826,9 @@
       "name": "Hexalith.Tenants",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Tenants manages tenant identities and tenant lifecycle operations.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -846,7 +846,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "2869dcfea89010304ff77849d8c0820fed9d552e",
           "ids": [
             "Hexalith.Tenants.Aspire",
@@ -872,9 +872,9 @@
       "name": "Hexalith.Timesheets",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Timesheets helps teams record, submit and approve time entries.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package",
         "Run it"
@@ -893,7 +893,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "6109e1619ea0dde2af65853b4ed5c95da8299713",
           "ids": [
             "Hexalith.Timesheets.Client",
@@ -920,9 +920,9 @@
       "name": "Hexalith.Works",
       "checkout": "direct",
       "category": "business",
-      "categoryStatus": "proposed",
+      "categoryStatus": "confirmed",
       "description": "Works tracks work items from creation through completion within a tenant.",
-      "descriptionStatus": "proposed",
+      "descriptionStatus": "confirmed",
       "quickstarts": [
         "Use the package"
       ],
@@ -939,7 +939,7 @@
         "inventorySource": "tools/release-packages.json",
         "projectReadmes": [],
         "ownerConfirmation": {
-          "status": "proposed",
+          "status": "confirmed",
           "sourceRevision": "a6095e4eb9c459729a55b3a1724bddd18c4f3481",
           "ids": [
             "Hexalith.Works.Contracts",
