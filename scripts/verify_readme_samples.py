@@ -35,7 +35,9 @@ PROMPT_PREFIX = "You are running a Hexalith quickstart."
 INSTALL_FENCE_LANGS = frozenset({"sh", "bash", "shell", "pwsh", "powershell", "console"})
 HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
-DOTNET_ADD_PACKAGE_RE = re.compile(r"\bdotnet\s+add\s+(?:[^\s;&|]+\s+)?package\s+([A-Za-z0-9][A-Za-z0-9_.-]*)")
+DOTNET_ADD_PACKAGE_RE = re.compile(
+    r"""\bdotnet\s+add\s+(?:[^\s;&|]+\s+)?package\s+(?:"([A-Za-z0-9][A-Za-z0-9_.-]*)"|'([A-Za-z0-9][A-Za-z0-9_.-]*)'|([A-Za-z0-9][A-Za-z0-9_.-]*))"""
+)
 DOTNET_NEW_CONSOLE_RE = re.compile(
     r"\bdotnet\s+new\s+console\b[^\n;&|]*(?:--name|-n)\s+([A-Za-z_][A-Za-z0-9_.-]*)"
 )
@@ -232,7 +234,7 @@ def _parse_install_fence(content: str) -> tuple[list[str], str | None]:
         if new_match:
             consumer_name = new_match.group(1)
         for pkg_match in DOTNET_ADD_PACKAGE_RE.finditer(stripped):
-            pkg = pkg_match.group(1)
+            pkg = next(group for group in pkg_match.groups() if group is not None)
             if PACKAGE_ID_RE.fullmatch(pkg) and pkg.casefold() not in seen:
                 seen.add(pkg.casefold())
                 packages.append(pkg)
@@ -333,10 +335,10 @@ def extract_samples(
                 )
         elif state == "after_output":
             if _is_prompt_block(block):
-                if block.language != "text":
+                if block.language not in ("", "text"):
                     raise SampleError(
                         "D-PROMPT",
-                        f"prompt block must use a 'text' code fence, found '{block.language or 'plain'}'",
+                        f"prompt block must use an unlabelled or 'text' code fence, found '{block.language}'",
                         file=source_file,
                         line=block.line,
                     )
@@ -558,14 +560,15 @@ def pack_projects(
     runner=subprocess.run,
 ) -> None:
     """Pack source projects in Release configuration into output_feed at the unique local version."""
-    output_feed.mkdir(parents=True, exist_ok=True)
+    resolved_feed = output_feed.resolve()
+    resolved_feed.mkdir(parents=True, exist_ok=True)
     env = {
         **os.environ,
         "DOTNET_NOLOGO": "1",
         "DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER": "1",
     }
     for pkg_id, csproj_rel in projects.items():
-        csproj_path = repo_root / csproj_rel
+        csproj_path = (repo_root / csproj_rel).resolve()
         cmd = [
             "dotnet",
             "pack",
@@ -573,7 +576,7 @@ def pack_projects(
             "--configuration",
             "Release",
             "--output",
-            str(output_feed),
+            str(resolved_feed),
             f"-p:PackageVersion={version}",
             f"-p:Version={version}",
             f"-p:MinVerVersionOverride={version}",
@@ -781,7 +784,22 @@ def resolve_sample_references(
             )
         return [match]
 
-    return sorted(feed_versions.items())
+    if not feed_versions:
+        raise SampleError(
+            "D-PACKAGE",
+            "isolated local feed contains no verified packages",
+            file=sample.source_file,
+            line=sample.line,
+        )
+    if len(feed_versions) == 1:
+        return list(feed_versions.items())
+
+    raise SampleError(
+        "D-QUICKSTART",
+        "root sample must declare 'dotnet add package <PackageId>' when the local feed contains multiple packages",
+        file=sample.source_file,
+        line=sample.line,
+    )
 
 
 def run_consumer_sample(
@@ -894,15 +912,51 @@ def has_section(markdown: str, heading_name: str) -> bool:
     return True
 
 
+def _resolve_readme_owner(
+    repo_root: Path,
+    rel: str,
+    readme_to_pkg: dict[str, str],
+) -> str:
+    if rel in readme_to_pkg:
+        return readme_to_pkg[rel]
+    parent_dir = (repo_root / rel).parent
+    if parent_dir.is_dir():
+        csprojs = sorted(p for p in parent_dir.glob("*.csproj") if p.is_file() and not p.is_symlink())
+        if len(csprojs) == 1:
+            csproj_rel = csprojs[0].resolve().relative_to(repo_root.resolve()).as_posix()
+            try:
+                pkg_id, _packable = project_id(_LocalTree(repo_root), csproj_rel)
+                return pkg_id
+            except ValueError:
+                pass
+    return PurePosixPath(rel).parent.name
+
+
 def collect_readme_targets(
     repo_root: Path,
     *,
     explicit_readmes: list[Path] | None = None,
     module_row: dict | None = None,
     all_readmes: bool = False,
+    explicit_projects: list[Path] | None = None,
+    section: str | None = None,
 ) -> list[tuple[str, bool, str | None]]:
     """Return [(relative_readme_path, is_root, owner_package_id), ...]."""
     if explicit_readmes:
+        readme_to_pkg: dict[str, str] = {}
+        try:
+            projects = discover_packable_projects(
+                repo_root,
+                module_row=module_row,
+                explicit_projects=explicit_projects,
+            )
+        except SampleError:
+            projects = {}
+        for pkg_id, csproj_rel in sorted(projects.items(), key=lambda item: item[1]):
+            local_readme = PurePosixPath(csproj_rel).with_name("README.md").as_posix()
+            if local_readme != "README.md" and local_readme not in readme_to_pkg:
+                readme_to_pkg[local_readme] = pkg_id
+
         targets = []
         for path in explicit_readmes:
             resolved = path if path.is_absolute() else (repo_root / path)
@@ -911,11 +965,13 @@ def collect_readme_targets(
             except ValueError as exc:
                 raise SampleError("D-QUICKSTART", f"README {path} is outside repository root") from exc
             is_root = rel == "README.md"
-            owner = None if is_root else PurePosixPath(rel).parent.name
+            owner = None if is_root else _resolve_readme_owner(repo_root, rel, readme_to_pkg)
             targets.append((rel, is_root, owner))
         return targets
 
-    targets: list[tuple[str, bool, str | None]] = [("README.md", True, None)]
+    quickstarts = module_row.get("quickstarts") if module_row is not None else None
+    include_root = section is not None or quickstarts is None or "Use the package" in quickstarts
+    targets: list[tuple[str, bool, str | None]] = [("README.md", True, None)] if include_root else []
     if all_readmes:
         if module_row is not None:
             for rel in sorted(module_row["packages"]["projectReadmes"]):
@@ -952,7 +1008,19 @@ def verify_samples(
         explicit_readmes=explicit_readmes,
         module_row=module_row,
         all_readmes=all_readmes,
+        explicit_projects=explicit_projects,
+        section=section,
     )
+    if module_row is not None and explicit_readmes is None and section is None:
+        quickstarts = module_row.get("quickstarts")
+        if isinstance(quickstarts, list) and "Use the package" not in quickstarts and "Use the tool" in quickstarts:
+            root_readme = repo_root / "README.md"
+            if not root_readme.is_file():
+                raise SampleError("D-QUICKSTART", "README file not found: README.md", file="README.md")
+            markdown = root_readme.read_text(encoding="utf-8-sig")
+            _title, _line, section_lines = extract_section(markdown, "Use the tool", source_file="README.md")
+            parse_fenced_blocks(section_lines, source_file="README.md")
+
     all_samples: list[SampleGroup] = []
     for rel_path, is_root, owner_pkg in readme_targets:
         full_path = repo_root / rel_path
@@ -991,7 +1059,7 @@ def verify_samples(
     resolved_tfm = resolve_target_framework(repo_root, tfm, runner=runner)
 
     with tempfile.TemporaryDirectory(prefix="hexalith-feed-") as temp_feed_str:
-        feed_dir = local_feed if local_feed is not None else Path(temp_feed_str)
+        feed_dir = local_feed.resolve() if local_feed is not None else Path(temp_feed_str).resolve()
         expected_version = version
         expected_readmes: dict[str, str] = {}
 

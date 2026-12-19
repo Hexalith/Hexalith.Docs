@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -437,7 +438,23 @@ Do the thing.
         with self.assertRaises(samples.SampleError) as caught:
             samples.extract_samples(non_text_prompt, is_root=True)
         self.assertEqual(caught.exception.rule, "D-PROMPT")
-        self.assertIn("must use a 'text' code fence", str(caught.exception))
+        self.assertIn("must use an unlabelled or 'text' code fence", str(caught.exception))
+
+        unlabelled_prompt = """### Use the package
+```csharp
+Console.WriteLine(1);
+```
+```text
+1
+```
+```
+You are running a Hexalith quickstart.
+Do the thing.
+```
+"""
+        unlabelled_groups = samples.extract_samples(unlabelled_prompt, is_root=True)
+        self.assertEqual(len(unlabelled_groups), 1)
+        self.assertTrue(unlabelled_groups[0].has_prompt)
 
         duplicate_prompt = """### Use the package
 ```csharp
@@ -620,6 +637,158 @@ dotnet add package Pkg.Orphan
         payload = json.loads(out.getvalue())
         self.assertFalse(payload["passed"])
         self.assertIn("unexpected error (OSError): boom", payload["error"])
+
+    def test_pack_with_relative_local_feed_resolves_against_process_cwd(self):
+        readme_text = "### Use the package\n```csharp\nConsole.WriteLine(7);\n```\n```text\n7\n```\n"
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work_cwd = base / "docs-cwd"
+            work_cwd.mkdir()
+            repo = base / "target-repo"
+            repo.mkdir()
+            (repo / "README.md").write_text(readme_text, encoding="utf-8")
+            (repo / "global.json").write_text(json.dumps({"sdk": {"version": "11.0.100"}}), encoding="utf-8")
+            (repo / "Demo.csproj").write_text(
+                "<Project><PropertyGroup><PackageId>Demo</PackageId><IsPackable>true</IsPackable></PropertyGroup></Project>",
+                encoding="utf-8",
+            )
+
+            expected_feed = (work_cwd / "rel-feed").resolve()
+            seen_outputs = []
+            seen_nuget_configs = []
+
+            def fake_runner(cmd, **kwargs):
+                if cmd[1] == "pack":
+                    out_arg = Path(cmd[cmd.index("--output") + 1])
+                    seen_outputs.append(out_arg)
+                    self.assertTrue(out_arg.is_absolute())
+                    ver = next(arg.split("=", 1)[1] for arg in cmd if arg.startswith("-p:PackageVersion="))
+                    make_nupkg(out_arg / f"Demo.{ver}.nupkg", "Demo", ver, readme_text)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="packed\n", stderr="")
+                if cmd[1] == "restore":
+                    seen_nuget_configs.append((Path(kwargs["cwd"]) / "NuGet.Config").read_text(encoding="utf-8"))
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[1] == "run":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="7\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            prev_cwd = Path.cwd()
+            try:
+                os.chdir(work_cwd)
+                report = samples.verify_samples(repo, pack=True, local_feed=Path("rel-feed"), runner=fake_runner)
+            finally:
+                os.chdir(prev_cwd)
+
+            self.assertTrue(report["passed"])
+            self.assertEqual(seen_outputs, [expected_feed])
+            self.assertEqual(len(seen_nuget_configs), 1)
+            self.assertIn(str(expected_feed), seen_nuget_configs[0])
+
+    def test_root_sample_requires_install_packages_for_multi_package_feed_and_parses_quoted_ids(self):
+        unqualified_md = "### Use the package\n```csharp\nConsole.WriteLine(1);\n```\n```text\n1\n```\n"
+        groups = samples.extract_samples(unqualified_md, is_root=True)
+        with self.assertRaises(samples.SampleError) as caught:
+            samples.resolve_sample_references(groups[0], {"Pkg.One": "1.0.0", "Pkg.Two": "1.0.0"})
+        self.assertEqual(caught.exception.rule, "D-QUICKSTART")
+        self.assertIn("dotnet add package", str(caught.exception))
+
+        # Single-package feed remains unambiguous.
+        self.assertEqual(
+            samples.resolve_sample_references(groups[0], {"Pkg.One": "1.0.0"}),
+            [("Pkg.One", "1.0.0")],
+        )
+
+        # Quoted package IDs are parsed and validated against the feed.
+        quoted_md = (
+            '### Use the package\n```sh\ndotnet add package "Pkg.One"\ndotnet add package \'Pkg.Two\'\n```\n'
+            "```csharp\nConsole.WriteLine(1);\n```\n```text\n1\n```\n"
+        )
+        quoted_groups = samples.extract_samples(quoted_md, is_root=True)
+        self.assertEqual(quoted_groups[0].install_packages, ("Pkg.One", "Pkg.Two"))
+        self.assertEqual(
+            samples.resolve_sample_references(quoted_groups[0], {"Pkg.One": "1.0.0", "Pkg.Two": "1.0.0", "Pkg.Three": "1.0.0"}),
+            [("Pkg.One", "1.0.0"), ("Pkg.Two", "1.0.0")],
+        )
+
+    def test_tool_publisher_module_validates_use_the_tool_without_requiring_package_samples(self):
+        tool_module = {
+            "name": "Hexalith.Builds",
+            "quickstarts": ["Use the tool"],
+            "packages": {
+                "ids": ["Hexalith.Builds.Module.Cli"],
+                "count": 1,
+                "projectReadmes": [],
+            },
+        }
+        tool_readme = "# Hexalith.Builds\n\n### Use the tool\n\n```sh\ndotnet tool install Hexalith.Builds.Module.Cli\n```\n"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text(tool_readme, encoding="utf-8")
+            (root / "global.json").write_text(json.dumps({"sdk": {"version": "11.0.100"}}), encoding="utf-8")
+
+            report = samples.verify_samples(root, module_row=tool_module, extract_only=True)
+            self.assertTrue(report["passed"])
+            self.assertEqual(report["samples"], [])
+
+            feed = root / "feed"
+            feed.mkdir()
+            make_nupkg(
+                feed / "Hexalith.Builds.Module.Cli.0.0.0-sample.1.nupkg",
+                "Hexalith.Builds.Module.Cli",
+                "0.0.0-sample.1",
+                tool_readme,
+            )
+            feed_report = samples.verify_samples(
+                root,
+                module_row=tool_module,
+                local_feed=feed,
+                version="0.0.0-sample.1",
+            )
+            self.assertTrue(feed_report["passed"])
+            self.assertEqual(feed_report["verifiedPackages"], {"Hexalith.Builds.Module.Cli": "0.0.0-sample.1"})
+
+            # Missing Use the tool section still fails with D-QUICKSTART.
+            (root / "README.md").write_text("# Hexalith.Builds\n\n## Overview\nNo quickstart.\n", encoding="utf-8")
+            with self.assertRaises(samples.SampleError) as caught:
+                samples.verify_samples(root, module_row=tool_module, extract_only=True)
+            self.assertEqual(caught.exception.rule, "D-QUICKSTART")
+            self.assertIn("Use the tool", str(caught.exception))
+
+    def test_explicit_readme_resolves_package_id_when_directory_name_differs(self):
+        pkg_md = "# Custom.Pkg\n\n## Usage\n```csharp\nConsole.WriteLine(9);\n```\n```text\n9\n```\n"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "global.json").write_text(json.dumps({"sdk": {"version": "11.0.100"}}), encoding="utf-8")
+            custom_dir = root / "src" / "libraries" / "CustomDir"
+            custom_dir.mkdir(parents=True)
+            (custom_dir / "Custom.csproj").write_text(
+                "<Project><PropertyGroup><PackageId>Custom.Pkg</PackageId></PropertyGroup></Project>",
+                encoding="utf-8",
+            )
+            readme_path = custom_dir / "README.md"
+            readme_path.write_text(pkg_md, encoding="utf-8")
+
+            targets = samples.collect_readme_targets(root, explicit_readmes=[readme_path])
+            self.assertEqual(targets, [("src/libraries/CustomDir/README.md", False, "Custom.Pkg")])
+
+            feed = root / "feed"
+            feed.mkdir()
+            make_nupkg(feed / "Custom.Pkg.0.0.0-sample.1.nupkg", "Custom.Pkg", "0.0.0-sample.1", pkg_md)
+
+            def fake_runner(cmd, **_kwargs):
+                if cmd[1] == "run":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="9\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            report = samples.verify_samples(
+                root,
+                explicit_readmes=[readme_path],
+                local_feed=feed,
+                version="0.0.0-sample.1",
+                runner=fake_runner,
+            )
+            self.assertTrue(report["passed"])
+            self.assertEqual(report["samples"][0]["packages"], [{"packageId": "Custom.Pkg", "version": "0.0.0-sample.1"}])
 
 
 if __name__ == "__main__":
