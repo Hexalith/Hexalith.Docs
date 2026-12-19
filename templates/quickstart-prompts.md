@@ -8,7 +8,7 @@ List required versions, accounts, host changes, Docker privileges and agent acce
 
 ## Use the package
 
-Put the prompt after the expected output. Use an unlabelled fence for the prompt so that only the expected output uses a `text` fence in the README. Use a fresh project with the name and SDK the sample expects.
+Put the prompt after the expected output. Use a `text` fence for the prompt starting with `You are running a Hexalith quickstart.` so sample verification distinguishes it from the preceding expected-output `text` block. Use a fresh project with the name and SDK the sample expects.
 
 ```text
 You are running a Hexalith quickstart.

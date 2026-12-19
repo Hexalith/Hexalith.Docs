@@ -16,11 +16,12 @@ The documentation standard specifies the public pages. The registry records whic
 
 ## Build and test
 
-The guide is Markdown rendered by GitHub. Run the offline checks after each change. They check the “Start here” links, rule table, registry, paired repository rules and launch inventory together. CI runs these checks without submodules alongside a pinned `Hexalith.Builds` check in warning mode.
+The guide is Markdown rendered by GitHub. Run the offline checks after each change. They check the “Start here” links, rule table, registry, paired repository rules, agent entry points and launch inventory together. CI runs `validate_registry.py`, `docs_paired_check.py --repo Hexalith.Docs --mode warn` and `unittest` without submodules alongside a pinned `Hexalith.Builds` check in warning mode; `verify_agent_rules.py` runs locally as an offline check.
 
 ```sh
 python3 scripts/validate_registry.py
 python3 scripts/docs_paired_check.py --repo Hexalith.Docs --mode warn
+python3 scripts/verify_agent_rules.py --repo Hexalith.Docs --mode warn
 python3 -m unittest discover -s scripts/tests
 ```
 
@@ -30,9 +31,12 @@ For a source audit across all 21 repositories, initialize the direct dependencie
 git -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init
 python3 scripts/validate_registry.py --check-sources
 python3 scripts/docs_paired_check.py --mode warn
+python3 scripts/verify_agent_rules.py --mode warn
 ```
 
-`scripts/docs_paired_check.py` checks registry alignment, offline cross-repository links and GitHub heading fragments, planning-content patterns and `.github/hexalith-docs.json` suppressions across the pinned trees. Pass `--org-repo-sha <sha> --org-repo-path <path>` when checked pages link to `Hexalith/.github`. Use `--mode fail` to block on unsuppressed `fail`-level findings on checked pages (`report`-level findings never exit non-zero) and `--summary <path>` to append a Markdown summary. Suppressions are permitted only for reasoned exact 40-character commit SHA matches on `D-PLANNING`; badge rules are never suppressible.
+`scripts/docs_paired_check.py` checks registry alignment, root README badge limits and sources (at most five badges, CI workflow targeting a default-branch `push` trigger, stable NuGet packages, license file, and SonarQube Cloud badges only when a workflow runs admitted Sonar analysis), public vocabulary (`business module` paired with `domain module` where needed), quickstart prompts and `Run it` blocks, offline cross-repository links and GitHub heading fragments, planning-content patterns and `.github/hexalith-docs.json` suppressions across the pinned trees. Pass `--org-repo-sha <sha> --org-repo-path <path>` when checked pages link to `Hexalith/.github`. Use `--mode fail` to block on unsuppressed `fail`-level findings on checked pages (`report`-level findings never exit non-zero) and `--summary <path>` to append a Markdown summary. Suppressions are permitted only for reasoned exact 40-character commit SHA matches on `D-PLANNING`; badge rules are never suppressible.
+
+`scripts/verify_agent_rules.py` audits 3-way normalized parity across `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md` (stripping `hexalith-cicd` marker blocks and reporting identical `bmad:context` blocks), checks alignment with the pinned `Hexalith.AI.Tools` canonical baseline and quickstart exception, and verifies the pinned `Hexalith.AI.Tools` documentation rules file (`<= 100` lines, catalog rule IDs and aligned vocabulary). Pass `--audit-report <report-path>` to write a combined 21-repository Markdown baseline audit.
 
 To calibrate candidate `D-PLANNING` patterns across all 21 pinned revisions and write a Markdown coverage report, run:
 
@@ -63,7 +67,7 @@ python3 scripts/validate_registry.py --forecast
 python3 scripts/validate_registry.py --check-sources --check-catalog
 ```
 
-You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/calibrate_planning.py` and `scripts/live_link_check.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
+You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/calibrate_planning.py`, `scripts/live_link_check.py` and `scripts/verify_agent_rules.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
 
 Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
 
