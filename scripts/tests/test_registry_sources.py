@@ -460,23 +460,34 @@ class SourceTests(unittest.TestCase):
 
     def test_docs_source_checks_docs_checker_scripts_against_16_rule_catalog(self):
         self.assertTrue(set(DOCS_CHECKERS).issubset(CATALOG))
+        self.assertEqual(len(CATALOG), len(set(CATALOG)))
+        self.assertIn("scripts/verify_published_readmes.py", DOCS_CHECKERS)
+        self.assertIn("scripts/verify_readme_samples.py", DOCS_CHECKERS)
         rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
         self.assertEqual(len(rules), 16)
         self.assertIn("D-PLANNING", rules)
 
         row = {"name": DOCS, "packages": {"ids": [], "inventorySource": None, "projectReadmes": []}}
-        contents = {
+        base_contents = {
             "README.md": "Root",
-            "scripts/docs_paired_check.py": "D-PLANNING D-BOGUS",
+            "scripts/docs_paired_check.py": "D-PLANNING",
             "scripts/calibrate_planning.py": "D-PLANNING",
             "scripts/live_link_check.py": "D-LINK",
+            "scripts/verify_published_readmes.py": "D-PACKAGE D-RENDER",
+            "scripts/verify_readme_samples.py": "D-QUICKSTART D-PROMPT D-PACKAGE",
         }
-        tree = GitTree.__new__(GitTree)
-        tree.files = set(contents)
-        tree.read = contents.__getitem__
-        with patch("registry_sources.GitTree", return_value=tree):
-            with self.assertRaisesRegex(ValueError, r"scripts/docs_paired_check\.py.*D-BOGUS"):
-                check_source(ROOT, row, "a" * 40, [], rules)
+        for target in (
+            "scripts/docs_paired_check.py",
+            "scripts/verify_published_readmes.py",
+            "scripts/verify_readme_samples.py",
+        ):
+            contents = {**base_contents, target: base_contents[target] + " D-BOGUS"}
+            tree = GitTree.__new__(GitTree)
+            tree.files = set(contents)
+            tree.read = contents.__getitem__
+            with self.subTest(target=target), patch("registry_sources.GitTree", return_value=tree):
+                with self.assertRaisesRegex(ValueError, rf"{target.replace('.', r'\.')}.*D-BOGUS"):
+                    check_source(ROOT, row, "a" * 40, [], rules)
 
     def test_rule_references_default_strictly_immutable_and_preview_checks_local_regular_files(self):
         rules = {"D-README", "D-PLANNING"}

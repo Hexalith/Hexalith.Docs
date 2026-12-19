@@ -14,10 +14,12 @@ DOCS_CHECKERS = (
     "scripts/docs_paired_check.py",
     "scripts/calibrate_planning.py",
     "scripts/live_link_check.py",
+    "scripts/verify_published_readmes.py",
+    "scripts/verify_readme_samples.py",
 )
 CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", "docs/documentation-standard.md",
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",
-           "scripts/verify_published_readmes.py", *DOCS_CHECKERS)
+           *DOCS_CHECKERS)
 CHECKER = "Github/lib/docs_check.py"
 COPILOT = ".github/copilot-instructions.md"
 MANIFESTS = {"tools/release-packages.json", "eng/release-packages.json"}

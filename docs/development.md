@@ -63,7 +63,7 @@ python3 scripts/validate_registry.py --forecast
 python3 scripts/validate_registry.py --check-sources --check-catalog
 ```
 
-You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/docs_paired_check.py`, `scripts/calibrate_planning.py` and `scripts/live_link_check.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
+You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/calibrate_planning.py` and `scripts/live_link_check.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
 
 Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
 
@@ -94,13 +94,25 @@ The primary package and quickstart selections are editorial proposals until appr
 
 ## Review a change
 
-Review the README in GitHub's Markdown preview and follow every changed link. For a package README, inspect the README file selected by the package's nuspec and run the displayed example in a fresh consumer project. Once the maintainer starts the release, check the listed stable package archives against the source READMEs. From the Docs root, the following command checks both pilots:
+Review the README in GitHub's Markdown preview and follow every changed link. For a package README, inspect the README file selected by the package's nuspec and run the displayed example in a fresh consumer project against packages built from the same source.
+
+To validate README sample fence ordering (`csharp` blocks followed directly by one non-prompt expected-output `text` block, with any quickstart prompt after the output), pack a unique local version into an isolated temporary feed, verify every `.nupkg` `<readme>` entry, and execute the sample in a `<clear />`-only consumer targeting the SDK major from `global.json`, run:
+
+```sh
+python3 scripts/verify_readme_samples.py --repo <repo-path> --extract-only
+python3 scripts/verify_readme_samples.py --repo <repo-path> --pack
+python3 scripts/verify_readme_samples.py --module Hexalith.Commons --local-feed <feed-dir>
+```
+
+Once the maintainer starts a release, compare the listed stable NuGet package archives against the mapped READMEs at each confirmed Git revision across all confirmed publishers:
 
 ```sh
 python3 scripts/verify_published_readmes.py
+python3 scripts/verify_published_readmes.py --module Hexalith.Commons --revision <tag-or-sha> --version <published-stable-version> --json
+python3 scripts/verify_published_readmes.py --module Hexalith.Commons --local-feed <feed-dir>
 ```
 
-For one release, add `--module Hexalith.Commons --version <published-stable-version>`. Then inspect the public NuGet page for rendering and working links.
+By default, `scripts/verify_published_readmes.py` reads each publisher's mapped READMEs offline from its confirmed Git revision (`ownerConfirmation.sourceRevision`), or from `--revision <tag-or-sha>` when checking a release tag. Use `--local-feed <dir>` to verify `.nupkg` archives offline without calling `api.nuget.org`, and pass `--working-tree` only for local previews (mutable working-tree and local-feed checks withhold candidate receipts). The script surfaces route notes for `Hexalith.Builds` (include migrated READMEs in the next qualifying release and verify its HTTPS publication receipt separately) and `Hexalith.McpCli` (hold documentation-triggered republishes until the paired publisher ownership is reconciled). After a passing NuGet check, inspect the rendered GitHub and NuGet.org package pages and links for every package ID before recording credit.
 
 For the documentation checks, initialize Builds and the target repository, then run from the Docs root:
 
