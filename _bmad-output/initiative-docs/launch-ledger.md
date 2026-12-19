@@ -1,6 +1,6 @@
 # Documentation launch ledger
 
-**19 December 2026 · Launch evidence incomplete.** 20 of 21 inventories are confirmed (`Hexalith.Docs` returned to pending after `.github/` documentation workflow changes). Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**19 December 2026 · Launch evidence incomplete.** All 21 inventories are confirmed. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
@@ -14,7 +14,7 @@ The module registry owns the expected package inventory. Record a release versio
 | Hexalith.CiCd | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.Commons | Pending | Pending | Unverified | Confirmed (12) | 0 of 12 verified |
 | Hexalith.Conversations | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
+| Hexalith.Docs | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.EventStore | Pending | Pending | Unverified | Confirmed (14) | 0 of 14 verified |
 | Hexalith.Folders | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
 | Hexalith.FrontComposer | Pending | Pending | Unverified | Confirmed (8) | 0 of 8 verified |
@@ -308,6 +308,8 @@ Docs split `D-PLANNING` from `D-LOCATION` into a 16-rule catalog in `docs/docume
 - `.github/hexalith-docs.json` (`mode: warn`, `profile: hub`, `suppressions: []`) and `.github/workflows/documentation.yml` wired to run `docs_paired_check.py --repo Hexalith.Docs --mode warn` alongside an isolated `docs-check` job pinned to Builds `v6.18.1` (`acefd8f54695ad722e0a339881a90906c9dc173d`) in warning mode.
 
 The offline [21-repository D-PLANNING calibration](tickets/epic-keep-documentation-accurate-through-ci-and-release/calibration-21-repos.md) scanned all 21 pinned source revisions (111 checked pages) and recorded **812 findings** (`811 true-positive`, `0 false-positive`, `1 pinned-sha`). Five repositories with checked pages were clean (`Hexalith.AI.Tools`, `Hexalith.Agents`, `Hexalith.Commons`, `Hexalith.Docs`, `Hexalith.PolymorphicSerializations`), one repository (`Hexalith.BmadSkills`) had 0 checked pages at its pinned revision, and 15 repositories contained unmigrated planning references or raw prose commit hashes.
+
+PR #2 merged at `eb79ae9e6e65811f2d86b3ed0e6eedf649c79250` with both hosted Docs workflow jobs passing (`Documentation registry` and `Documentation check` in `warn` mode, [run 50471655565](https://github.com/Hexalith/Hexalith.Docs/actions/runs/50471655565)). On 19 December 2026, the project owner re-confirmed `Hexalith.Docs`'s 0-package inventory at `eb79ae9e6e65811f2d86b3ed0e6eedf649c79250`.
 
 | Cross-repository handoff / open gate | Owner | Remaining deliverable |
 | --- | --- | --- |
