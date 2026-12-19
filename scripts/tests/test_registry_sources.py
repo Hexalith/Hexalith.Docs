@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from registry_sources import (
-    CATALOG, CHECKER, COPILOT, DOCS, EXTERNAL, LEDGER, REGISTRY, GitTree, check_docs_review,
+    CATALOG, CHECKER, COPILOT, DOCS, DOCS_CHECKERS, EXTERNAL, LEDGER, REGISTRY, GitTree, check_docs_review,
     check_packages, check_rule_references, check_source, docs_inventory_revision, preview_inputs,
     source_pins,
 )
@@ -453,7 +453,79 @@ class SourceTests(unittest.TestCase):
             self.assertIn(COPILOT, tree.call_args.args[2])
 
     def test_unknown_checker_and_instruction_ids_report_the_origin(self):
-        for path in (CHECKER, "hexalith-llm-instructions.md"):
+        for path in (CHECKER, "hexalith-llm-instructions.md", *DOCS_CHECKERS):
             self.contents[path] = "D-README D-UNKNOWN"
             with self.assertRaisesRegex(ValueError, path + ".*D-UNKNOWN"):
                 check_rule_references(self.tree, {path}, {"D-README"})
+
+    def test_docs_source_checks_docs_checker_scripts_against_16_rule_catalog(self):
+        self.assertTrue(set(DOCS_CHECKERS).issubset(CATALOG))
+        rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(rules), 16)
+        self.assertIn("D-PLANNING", rules)
+
+        row = {"name": DOCS, "packages": {"ids": [], "inventorySource": None, "projectReadmes": []}}
+        contents = {
+            "README.md": "Root",
+            "scripts/docs_paired_check.py": "D-PLANNING D-BOGUS",
+            "scripts/calibrate_planning.py": "D-PLANNING",
+            "scripts/live_link_check.py": "D-LINK",
+        }
+        tree = GitTree.__new__(GitTree)
+        tree.files = set(contents)
+        tree.read = contents.__getitem__
+        with patch("registry_sources.GitTree", return_value=tree):
+            with self.assertRaisesRegex(ValueError, r"scripts/docs_paired_check\.py.*D-BOGUS"):
+                check_source(ROOT, row, "a" * 40, [], rules)
+
+    def test_rule_references_default_strictly_immutable_and_preview_checks_local_regular_files(self):
+        rules = {"D-README", "D-PLANNING"}
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            outside = tmp_root / "outside.py"
+            outside.write_text("D-PLANNING", encoding="utf-8")
+            scripts_dir = tmp_root / "scripts"
+            scripts_dir.mkdir()
+            clean_local = scripts_dir / "docs_paired_check.py"
+            clean_local.write_text("D-PLANNING", encoding="utf-8")
+
+            # Missing from tree: default preview_root=None fails even though file exists locally.
+            empty_tree = GitTree.__new__(GitTree)
+            empty_tree.files = set()
+            empty_tree.read = lambda p: (_ for _ in ()).throw(ValueError(f"missing source file {p}"))
+            with self.assertRaisesRegex(ValueError, "missing source file"):
+                check_rule_references(empty_tree, {"scripts/docs_paired_check.py"}, rules)
+
+            # Preview mode reads the regular contained local file when uncommitted.
+            check_rule_references(empty_tree, {"scripts/docs_paired_check.py"}, rules, preview_root=tmp_root)
+
+            # Preview mode ALSO catches local edits even when tree already has a clean committed copy.
+            committed_tree = GitTree.__new__(GitTree)
+            committed_tree.files = {"scripts/docs_paired_check.py"}
+            committed_tree.read = {"scripts/docs_paired_check.py": "D-PLANNING"}.__getitem__
+            clean_local.write_text("D-PLANNING D-BOGUS", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"scripts/docs_paired_check\.py.*D-BOGUS"):
+                check_rule_references(committed_tree, {"scripts/docs_paired_check.py"}, rules, preview_root=tmp_root)
+
+            # Symlinked file or symlinked parent directory is rejected in preview mode.
+            sym_file = scripts_dir / "sym.py"
+            sym_file.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "missing source file"):
+                check_rule_references(empty_tree, {"scripts/sym.py"}, rules, preview_root=tmp_root)
+
+            real_dir = tmp_root / "real_scripts"
+            real_dir.mkdir()
+            (real_dir / "linked.py").write_text("D-PLANNING", encoding="utf-8")
+            (tmp_root / "linked_dir").symlink_to(real_dir)
+            with self.assertRaisesRegex(ValueError, "missing source file"):
+                check_rule_references(empty_tree, {"linked_dir/linked.py"}, rules, preview_root=tmp_root)
+
+    @patch("validate_registry.preview_inputs", return_value=[])
+    def test_check_catalog_disables_preview_root_fallback_for_check_source(self, _preview):
+        registry, ledger = self.catalog_fixture(approved=True)
+        with patch("validate_registry.check_source") as check, patch("validate_registry.ledger_rows", return_value=ledger):
+            audit(registry, ROOT, check_sources=True, check_catalog=True)
+            self.assertTrue(all(call.kwargs.get("preview_root") is None for call in check.call_args_list))
+            check.reset_mock()
+            audit(registry, ROOT, check_sources=True, check_catalog=False)
+            self.assertTrue(all(call.kwargs.get("preview_root") == ROOT for call in check.call_args_list))

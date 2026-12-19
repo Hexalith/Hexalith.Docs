@@ -1,6 +1,6 @@
 # Documentation launch ledger
 
-**19 December 2026 · Launch evidence incomplete.** All 21 inventories are confirmed. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**19 December 2026 · Launch evidence incomplete.** 20 of 21 inventories are confirmed (`Hexalith.Docs` returned to pending after `.github/` documentation workflow changes). Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
@@ -14,7 +14,7 @@ The module registry owns the expected package inventory. Record a release versio
 | Hexalith.CiCd | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.Commons | Pending | Pending | Unverified | Confirmed (12) | 0 of 12 verified |
 | Hexalith.Conversations | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
 | Hexalith.EventStore | Pending | Pending | Unverified | Confirmed (14) | 0 of 14 verified |
 | Hexalith.Folders | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
 | Hexalith.FrontComposer | Pending | Pending | Unverified | Confirmed (8) | 0 of 8 verified |
@@ -298,6 +298,25 @@ Both pinned pilot configurations select Builds v6.18.1 in warning mode. A separa
 | PolymorphicSerializations `d00a0423b021ad2999b6c91276d1e3cc4ec37230` | [One length finding](https://github.com/Hexalith/Hexalith.PolymorphicSerializations/actions/runs/49305623979/job/151709162663) | 0 of 2 |
 
 Both pilots remain open under the [common Level 1 criteria](tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria). Docs and Builds need the 21-source warning calibration and paired link checks. Pilot maintainers must resolve findings or document permitted exceptions, review rendered pages and verify each first action. CiCd must promote each reviewed candidate and supply a passing hosted fail-mode run. Release owners must verify the release path and each stable archive and gallery page. The [November sample and archive results](#pilot-evidence-on-20-november-2026) carry no republish credit. The other 19 migrations wait for both pilots.
+
+### Shared rule enforcement and 21-source calibration on 19 December 2026
+
+Docs split `D-PLANNING` from `D-LOCATION` into a 16-rule catalog in `docs/documentation-standard.md` and extended `scripts/validate_registry.py --check-sources` (NFR-5) to verify every `D-*` ID across the Docs checker scripts, pinned Builds checker and pinned AI.Tools instructions. Docs added:
+
+- `scripts/docs_paired_check.py` for offline paired registry checks, cross-repository link and GitHub heading-slug resolution over the 21 immutable pins (with optional `--org-repo-sha` / `--org-repo-path` for `Hexalith/.github`), JSONL `{repository, file, line, rule, level, hint}` output and exact-SHA `D-PLANNING` suppression enforcement (`D-BADGE` never suppressible).
+- `scripts/live_link_check.py` and `.github/workflows/live-links.yml` (Mondays 06:00 UTC, `issues: write`, SHA-256-verified `lychee` v0.24.2) for deduplicated external URL / badge checks and weekly pin-drift reporting into a pinned Docs issue, isolated from per-commit CI.
+- `.github/hexalith-docs.json` (`mode: warn`, `profile: hub`, `suppressions: []`) and `.github/workflows/documentation.yml` wired to run `docs_paired_check.py --repo Hexalith.Docs --mode warn` alongside an isolated `docs-check` job pinned to Builds `v6.18.1` (`acefd8f54695ad722e0a339881a90906c9dc173d`) in warning mode.
+
+The offline [21-repository D-PLANNING calibration](tickets/epic-keep-documentation-accurate-through-ci-and-release/calibration-21-repos.md) scanned all 21 pinned source revisions (111 checked pages) and recorded **812 findings** (`811 true-positive`, `0 false-positive`, `1 pinned-sha`). Five repositories with checked pages were clean (`Hexalith.AI.Tools`, `Hexalith.Agents`, `Hexalith.Commons`, `Hexalith.Docs`, `Hexalith.PolymorphicSerializations`), one repository (`Hexalith.BmadSkills`) had 0 checked pages at its pinned revision, and 15 repositories contained unmigrated planning references or raw prose commit hashes.
+
+| Cross-repository handoff / open gate | Owner | Remaining deliverable |
+| --- | --- | --- |
+| Checker `level`, page profiles, `D-PLANNING`, suppressions and offline self-link resolver | `Hexalith.Builds` | Extend `Github/lib/docs_check.py` and release a tag beyond `v6.18.1`; Docs then bumps the `documentation.yml` pin from `acefd8f54695ad722e0a339881a90906c9dc173d`. |
+| Managed module suppression rendering and Builds pin delivery | `Hexalith.CiCd` | Amend `hexalith-ci.json` schema/renderer for documentation suppressions and deliver the updated Builds tag to the 17 managed modules. |
+| Standalone caller configs and `Hexalith/.github` pin | `Hexalith.BmadSkills`, `Hexalith/.github` | Commit `.github/hexalith-docs.json` and caller workflows pinned to the released Builds checker; supply an immutable `Hexalith/.github` SHA once organization community files publish. |
+| Hosted CI execution and EventStore ≤ 2-minute CI budget (NFR-7) | Docs / Builds / CiCd / EventStore | Verify hosted Docs workflow runs after merge and measure EventStore hosted docs-check timing after `Builds`/`CiCd` delivery (unmeasured locally). |
+
+**Preserved PRD owner reconciliations (open):** FR-41 (Python stdlib checker without `markdownlint-cli2` and registry checks owned by Docs CI), FR-45 (checkout-only per-commit module checks paired with offline pinned Docs cross-repo checks plus migration/weekly live-link checks versus literal every-run internal links), and FR-46 (managed suppressions in CiCd setup `hexalith-ci.json` and caller suppressions in `.github/hexalith-docs.json`) remain open pending PRD owner ratification.
 
 ### Launch checkpoints
 

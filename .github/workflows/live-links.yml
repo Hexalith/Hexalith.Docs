@@ -1,0 +1,64 @@
+name: Weekly live links
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  live-links:
+    name: Weekly live-link and pin-drift report
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the guide hub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: docs
+          persist-credentials: false
+          submodules: false
+      - name: Initialize direct reference submodules
+        run: git -C docs -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init
+      - name: Resolve pinned external BmadSkills revision
+        id: external-pin
+        run: |
+          python3 -c '
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "docs/scripts")
+          from registry_sources import LEDGER, external_revision
+          sha = external_revision((Path("docs") / LEDGER).read_text(encoding="utf-8"))
+          print(f"sha={sha}")
+          ' >> "$GITHUB_OUTPUT"
+      - name: Check out pinned external BmadSkills revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hexalith/Hexalith.BmadSkills
+          ref: ${{ steps.external-pin.outputs.sha }}
+          path: bmadskills
+          persist-credentials: false
+          submodules: false
+      - name: Install lychee v0.24.2
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lychee.tar.gz \
+            https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  /tmp/lychee.tar.gz" | sha256sum -c -
+          lychee_bin="$(tar -tzf /tmp/lychee.tar.gz | grep -E '(^|/)lychee$' | head -n 1)"
+          tar -xzf /tmp/lychee.tar.gz -C /tmp
+          mkdir -p "$HOME/.local/bin"
+          install -m 0755 "/tmp/${lychee_bin}" "$HOME/.local/bin/lychee"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/lychee" --version
+      - name: Run deduplicated weekly live-link check and update pinned issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 docs/scripts/live_link_check.py \
+            --root docs \
+            --weekly \
+            --output /tmp/live-links-report.md \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --update-issue Hexalith/Hexalith.Docs
