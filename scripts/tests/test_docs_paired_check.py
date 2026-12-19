@@ -862,6 +862,170 @@ class DocsPairedCheckTests(unittest.TestCase):
         self.assertIn("https://sonarcloud.io", hints)
         self.assertIn("disallowed badge", hints)
 
+    def test_multiline_yaml_flow_filters_and_branch_globs(self):
+        # Multiline flow mappings for on: and push:
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on: {\n"
+            "  push: {\n"
+            "    branches: [develop]\n"
+            "  }\n"
+            "}\n"
+        ))
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on: {\n"
+            "  push: {\n"
+            "    branches: [\n"
+            "      develop,\n"
+            "      main\n"
+            "    ]\n"
+            "  }\n"
+            "}\n"
+        ))
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on: [\n"
+            "  pull_request,\n"
+            "  push\n"
+            "]\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n"
+            "  push: {\n"
+            "    branches: [develop]\n"
+            "  }\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n"
+            "  push: {\n"
+            "    branches-ignore: [main]\n"
+            "  }\n"
+        ))
+        # Multiline flow sequences for branches:
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on:\n"
+            "  push:\n"
+            "    branches: [\n"
+            "      develop,\n"
+            "      main\n"
+            "    ]\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n"
+            "  push:\n"
+            "    branches: [\n"
+            "      develop,\n"
+            "      release\n"
+            "    ]\n"
+        ))
+        # Branch glob patterns and negative-only branch lists
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: [main*]\n"
+        ))
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: [m*]\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches-ignore: [m*]\n"
+        ))
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: ['!develop']\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: ['!main*']\n"
+        ))
+        self.assertFalse(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: ['*', '!main']\n"
+        ))
+        self.assertTrue(workflow_runs_on_default_branch_push(
+            "on:\n  push:\n    branches: ['!main', '*']\n"
+        ))
+
+    def test_nuget_badge_case_insensitive_and_shortcut_badge_links(self):
+        repo = "Hexalith.Sample"
+        registry = {
+            "schemaVersion": 1,
+            "modules": [make_row(repo, workflow="ci.yml", package_ids=["Hexalith.Sample"])],
+        }
+        ci_yaml = "name: CI\non:\n  push:\n    branches: [main]\n"
+
+        # Case-insensitive NuGet badge ID + valid shortcut/collapsed CI badges -> 0 findings.
+        valid_tree = make_tree({
+            ".github/workflows/ci.yml": ci_yaml,
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "[![NuGet](https://img.shields.io/nuget/v/hexalith.sample)](https://www.nuget.org/packages/HEXALITH.SAMPLE)\n"
+                "[![CI](https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg)]\n"
+                "[![CI2](https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg)][]\n"
+                "[![CI3][ci-img]]\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "[CI]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml\n"
+                "[CI2]: https://github.com/Hexalith/Hexalith.Sample/actions\n"
+                "[CI3]: https://github.com/Hexalith/Hexalith.Sample/actions\n"
+                "[ci-img]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg\n"
+            ),
+        })
+        badges = extract_badges(valid_tree.read("README.md"))
+        self.assertEqual(len(badges), 4)
+        self.assertTrue(all(b.link_url is not None for b in badges))
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: valid_tree}
+        )
+        self.assertEqual(findings, [])
+
+        # Wrong destinations on shortcut and collapsed badges MUST trigger D-BADGE failures.
+        bad_tree = make_tree({
+            ".github/workflows/ci.yml": ci_yaml,
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "[![CI](https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg)]\n"
+                "[![CI2](https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg)][]\n"
+                "[![CI3][ci-img]]\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "[CI]: https://example.com/wrong1\n"
+                "[CI2]: https://example.com/wrong2\n"
+                "[CI3]: https://example.com/wrong3\n"
+                "[ci-img]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: bad_tree}
+        )
+        badge_findings = [f for f in findings if f.rule == "D-BADGE"]
+        self.assertEqual(len(badge_findings), 3)
+
+    def test_negated_aspire_run_in_prompt_and_run_it_fences(self):
+        md_negated = (
+            "## Quickstart\n\n"
+            "### Prompt\n\n"
+            "```text\n"
+            "You are running a Hexalith quickstart.\n"
+            "Do not run aspire run here; use hexalith-module instead.\n"
+            "Keep changes inside this clone.\n"
+            "```\n\n"
+            "### Run it\n\n"
+            "```bash\n"
+            "# Never run aspire run in a module repo.\n"
+            "hexalith-module start\n"
+            "```\n"
+        )
+        findings = check_prompts_and_run_it("Hexalith.Sample", "README.md", md_negated, checked_page=True)
+        self.assertEqual([f for f in findings if f.rule == "D-QUICKSTART"], [])
+
+        md_mixed = (
+            "## Quickstart\n\n"
+            "### Prompt\n\n"
+            "```text\n"
+            "You are running a Hexalith quickstart.\n"
+            "Never run aspire run on another repo.\n"
+            "Run aspire run in this clone.\n"
+            "```\n"
+        )
+        findings_mixed = check_prompts_and_run_it("Hexalith.Sample", "README.md", md_mixed, checked_page=True)
+        self.assertEqual(len([f for f in findings_mixed if f.rule == "D-QUICKSTART"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

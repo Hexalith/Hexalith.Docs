@@ -408,6 +408,60 @@ class VerifyAgentRulesTests(unittest.TestCase):
         self.assertTrue(info["reachable"])
         self.assertEqual(findings, [])
 
+        # Titled inline link, angle-bracket destination, and reference-style link MUST satisfy reachability.
+        for label, link_md in (
+            ("titled", 'Read [docs](hexalith-docs-instructions.md "Documentation rules").\n'),
+            ("angle", "Read [docs](<./hexalith-docs-instructions.md#rules>).\n"),
+            ("reference", "Read [rules][docs].\n\n[docs]: hexalith-docs-instructions.md \"Doc rules\"\n"),
+        ):
+            with self.subTest(form=label):
+                tree = make_tree({
+                    "hexalith-llm-instructions.md": f"# LLM\n\n{link_md}",
+                    "hexalith-docs-instructions.md": doc_rules,
+                })
+                findings, info = check_ai_tools_doc_rules(tree, self.catalog)
+                self.assertTrue(info["reachable"])
+                self.assertEqual(findings, [])
+
+    def test_broken_canonical_markers_do_not_compare_truncated_baseline(self):
+        repo = "Hexalith.Sample"
+        registry = {"schemaVersion": 1, "modules": [make_row(AI_TOOLS_REPO), make_row(repo)]}
+        broken_ai_tree = make_tree({
+            "AGENTS.md": "<!-- hexalith-cicd:begin -->\n" + CANONICAL_WITH_EXCEPTION,
+            "CLAUDE.md": CANONICAL_WITH_EXCEPTION,
+            ".github/copilot-instructions.md": CANONICAL_WITH_EXCEPTION,
+            "hexalith-llm-instructions.md": "# LLM\n\n[docs](hexalith-docs-instructions.md)\n",
+            "hexalith-docs-instructions.md": "# Docs\n\nD-README business module technical module domain module.\n",
+        })
+        baseline, canon_findings = load_canonical_baseline(broken_ai_tree)
+        self.assertIsNone(baseline)
+        self.assertTrue(any("unclosed hexalith-cicd" in f.hint for f in canon_findings))
+
+        sample_tree = make_tree({
+            "AGENTS.md": CANONICAL_WITH_EXCEPTION,
+            "CLAUDE.md": CANONICAL_WITH_EXCEPTION,
+            ".github/copilot-instructions.md": CANONICAL_WITH_EXCEPTION,
+        })
+        findings, _, summaries, _ = run_agent_rules_check(
+            ROOT,
+            registry,
+            repos=[repo],
+            pins={AI_TOOLS_REPO: "a" * 40, repo: "b" * 40},
+            trees={AI_TOOLS_REPO: broken_ai_tree, repo: sample_tree},
+            catalog_rules=self.catalog,
+        )
+        # No false baseline-drift failures on the healthy sample repository.
+        drift_fails = [
+            f for f in findings
+            if f.repository == repo and f.level == "fail" and "Align entry-point baseline" in f.hint
+        ]
+        self.assertEqual(drift_fails, [])
+        # The malformed canonical marker in Hexalith.AI.Tools IS reported even when only checking repo.
+        self.assertTrue(
+            any(f.repository == AI_TOOLS_REPO and "unclosed hexalith-cicd" in f.hint for f in findings)
+        )
+        self.assertTrue(summaries[repo]["parity3Way"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ from docs_paired_check import (
     TreeResolver,
     VALID_MODES,
     extract_badges,
+    extract_links,
     has_admitted_sonar_workflow,
     load_repo_config,
     open_tree,
@@ -211,19 +212,26 @@ def _first_match_line(text: str, pattern: re.Pattern[str]) -> int:
     return 1
 
 
+def _link_targets_doc_file(raw_url: str, doc_file: str) -> bool:
+    base = raw_url.split("#", 1)[0].split("?", 1)[0]
+    if base.startswith("./"):
+        base = base[2:]
+    return base == doc_file
+
+
 def load_canonical_baseline(ai_tree: GitTree) -> tuple[str | None, list[Finding]]:
     """Load the normalized canonical entry-point baseline from pinned Hexalith.AI.Tools."""
     if "AGENTS.md" not in ai_tree.files:
         return None, []
     raw = normalize_text(ai_tree.read("AGENTS.md"))
-    stripped_cicd, _cicd_blocks, _cicd_lines, _cicd_errors, remaining_lines = extract_marker_blocks(
+    stripped_cicd, _cicd_blocks, _cicd_lines, cicd_errors, remaining_lines = extract_marker_blocks(
         raw, CICD_BEGIN_RE, CICD_END_RE, "hexalith-cicd", AI_TOOLS_REPO, "AGENTS.md"
     )
-    stripped_both, bmad_blocks, bmad_lines, _bmad_errors, _kept_lines = extract_marker_blocks(
+    stripped_both, bmad_blocks, bmad_lines, bmad_errors, _kept_lines = extract_marker_blocks(
         stripped_cicd, BMAD_BEGIN_RE, BMAD_END_RE, "bmad:context", AI_TOOLS_REPO, "AGENTS.md",
         numbered_lines=remaining_lines,
     )
-    findings: list[Finding] = []
+    findings: list[Finding] = [*cicd_errors, *bmad_errors]
     if bmad_blocks:
         findings.append(Finding(
             repository=AI_TOOLS_REPO,
@@ -234,6 +242,8 @@ def load_canonical_baseline(ai_tree: GitTree) -> tuple[str | None, list[Finding]
             hint="Keep bmad:context blocks out of the canonical Hexalith.AI.Tools entry-point baseline.",
             checked_page=True,
         ))
+    if cicd_errors or bmad_errors:
+        return None, findings
     return stripped_both, findings
 
 
@@ -320,9 +330,11 @@ def check_ai_tools_doc_rules(ai_tree: GitTree, catalog_rules: set[str]) -> tuple
     info["docRulesFile"] = doc_file
     info["docRulesLines"] = len(doc_lines)
 
-    # Reachability from visible Markdown in hexalith-llm-instructions.md (accepting optional #fragment).
-    visible_llm = "\n".join(visible_lines(llm_text))
-    reachable = bool(re.search(rf"\((?:\./)?{re.escape(doc_file)}(?:#[^)\s]+)?\)", visible_llm))
+    # Reachability from visible Markdown links in hexalith-llm-instructions.md (inline, titled, angle-bracket, or reference-style).
+    reachable = any(
+        not is_image and _link_targets_doc_file(raw_url, doc_file)
+        for _, raw_url, is_image in extract_links(llm_text)
+    )
     info["reachable"] = reachable
     if not reachable:
         findings.append(Finding(
@@ -406,6 +418,8 @@ def check_repo_entry_points(
     repo_name: str,
     tree: GitTree,
     canonical_baseline: str | None,
+    *,
+    canonical_invalid: bool = False,
 ) -> tuple[list[Finding], dict[str, object]]:
     """Audit 3-way entry-point parity, marker blocks, canonical alignment, and quickstart exception."""
     findings: list[Finding] = []
@@ -542,13 +556,18 @@ def check_repo_entry_points(
     # Canonical AI.Tools baseline match.
     if canonical_baseline is None:
         if repo_name != AI_TOOLS_REPO:
+            hint = (
+                "Fix malformed marker blocks in references/Hexalith.AI.Tools/AGENTS.md to verify entry-point alignment against the canonical baseline."
+                if canonical_invalid
+                else "Initialize references/Hexalith.AI.Tools to verify entry-point alignment against the canonical baseline."
+            )
             findings.append(Finding(
                 repository=repo_name,
                 file=ref_file,
                 line=1,
                 rule="D-ENFORCEMENT",
                 level="report",
-                hint="Initialize references/Hexalith.AI.Tools to verify entry-point alignment against the canonical baseline.",
+                hint=hint,
                 checked_page=True,
             ))
     else:
@@ -638,6 +657,10 @@ def run_agent_rules_check(
     repo_modes: dict[str, str] = {}
     repo_summaries: dict[str, dict[str, object]] = {}
 
+    canonical_invalid = ai_tree is not None and canonical_baseline is None and bool(canonical_findings)
+    if AI_TOOLS_REPO not in selected and canonical_invalid:
+        all_findings.extend(canonical_findings)
+
     for name in selected:
         provided_tree = trees.get(name) if trees else None
         if provided_tree is None:
@@ -650,24 +673,21 @@ def run_agent_rules_check(
         cfg = load_repo_config(tree, name, ci_owner_target=rows_by_name[name].get("ciOwnerTarget"))
         repo_modes[name] = cfg.mode
 
+        repo_findings, summary = check_repo_entry_points(
+            name, tree, canonical_baseline, canonical_invalid=canonical_invalid
+        )
+        extra_findings: list[Finding] = []
         if name == AI_TOOLS_REPO:
-            all_findings.extend(canonical_findings)
-            all_findings.extend(ai_doc_findings)
-
-        repo_findings, summary = check_repo_entry_points(name, tree, canonical_baseline)
+            seen_repo = set(repo_findings)
+            extra_findings = [f for f in canonical_findings if f not in seen_repo] + list(ai_doc_findings)
+            all_findings.extend(extra_findings)
         all_findings.extend(repo_findings)
-        summary["findingsCount"] = len(repo_findings) + (
-            len(canonical_findings) + len(ai_doc_findings) if name == AI_TOOLS_REPO else 0
+        summary["findingsCount"] = len(repo_findings) + len(extra_findings)
+        summary["failCount"] = sum(1 for f in repo_findings if f.level == "fail") + sum(
+            1 for f in extra_findings if f.level == "fail"
         )
-        summary["failCount"] = sum(1 for f in repo_findings if f.level == "fail") + (
-            sum(1 for f in (*canonical_findings, *ai_doc_findings) if f.level == "fail")
-            if name == AI_TOOLS_REPO
-            else 0
-        )
-        summary["reportCount"] = sum(1 for f in repo_findings if f.level == "report") + (
-            sum(1 for f in (*canonical_findings, *ai_doc_findings) if f.level == "report")
-            if name == AI_TOOLS_REPO
-            else 0
+        summary["reportCount"] = sum(1 for f in repo_findings if f.level == "report") + sum(
+            1 for f in extra_findings if f.level == "report"
         )
         repo_summaries[name] = summary
 
