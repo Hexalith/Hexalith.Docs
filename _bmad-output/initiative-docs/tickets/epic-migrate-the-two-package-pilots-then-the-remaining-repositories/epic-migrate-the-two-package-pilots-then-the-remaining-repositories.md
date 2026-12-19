@@ -84,3 +84,8 @@ Stories 3.1–3.21 use these criteria. Begin the remaining migrations after pilo
 5. **Close the release and review.** The maintainer records the readability review and date. For publishers, Story 2.2 supplies a verified public page and matching archive for every confirmed package ID. Record source-built results separately from public results. Only an owner-confirmed empty inventory at the accepted source revision qualifies for a package exemption.
 
 **Common requirements** FR-9, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-21, FR-22, FR-28, FR-34, FR-36, FR-37, FR-38, FR-39, FR-48, FR-56, FR-57, FR-60, FR-62, FR-63.
+
+## Notes
+
+- Decision: 2026-12-19 — After Epic 2’s rejected retrospective, repoint `3.1` (*Pilot Commons*) and `3.2` (*Pilot PolymorphicSerializations*) prerequisites to `2.4`–`2.8` (remediated Docs checks, fixed sample restore, Builds release, CiCd delivery, and published AI.Tools documentation rules) while leaving their existing v6 carry-over plans untouched.
+- Decision: 2026-12-19 — Following the split of Story `2.4` into `2.4` + `2.9`, add `2.9` to `3.1` and `3.2` prerequisites so pilot migrations wait on CI workflow wiring and live-link/agent-rule hardening as well.

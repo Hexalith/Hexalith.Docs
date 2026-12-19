@@ -36,3 +36,142 @@ hitl = false
 risk = "low"
 references = ["_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md"]
 v6_key = "2-3-establish-trustworthy-signals-and-agent-rules"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Fix shared Markdown parser, bounded summaries, and paired Docs checker"
+description = "Maintainers run an accurate offline paired Docs checker backed by one shared Markdown/prompt parser (consumed by Story 2.5), a shared bounded summary helper (consumed by Story 2.9), and real-disk rule-table parity checks without editing .github/ workflows."
+verify = "Run offline unit tests, real-disk rule-table validation, and paired checks on all 21 pins (summary under 256 KiB, Hexalith.Platform badge check resolvable)."
+covers = ["R6", "R7", "R8", "R9", "R10", "R12", "R13", "R18", "R19"]
+invariants = ["NFR-3", "NFR-5", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "docs/documentation-standard.md",
+    "docs/development.md",
+]
+after = [1, 3]
+hitl = false
+risk = "medium"
+refine = true
+references = [
+    "retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Wire Docs CI workflows and harden live-link, agent-rule, and calibration checks"
+description = "Maintainers run config-driven Docs CI workflows, reliable live-link, agent-rule (reusing Story 2.4's bounded summary helper), and planning-calibration scripts, and local working-tree checks for Hexalith.Docs with all .github/ workflow edits batched in one commit."
+verify = "Run offline unit tests, validate_registry.py --check-sources, regenerate calibration-21-repos.md cleanly, and run live_link_check.py --repo Hexalith.Docs --dry-run."
+covers = ["R2", "R10", "R12", "R13", "R16", "R20"]
+invariants = ["NFR-5", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/launch-ledger.md",
+    "_bmad-output/initiative-docs/deferred-work.md",
+    "docs/documentation-standard.md",
+    "docs/development.md",
+]
+after = [4]
+hitl = false
+risk = "medium"
+refine = true
+references = [
+    "retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Fix package sample consumer restore and publisher coverage"
+description = "Maintainers verify README package samples using the shared Markdown/prompt parser from Story 2.4 against same-source packages with external dependencies and non-host target frameworks, discover packable test projects across all 16 confirmed publishers, and validate published READMEs with consistent path and receipt checks."
+verify = "Run verify_readme_samples.py against a real external-dependency package and net10.0 target using packageSourceMapping, confirm Hexalith.Works project discovery across all 16 confirmed publishers, and pass offline unit tests."
+covers = ["R1", "R3", "R4", "R5"]
+invariants = ["NFR-2", "NFR-5"]
+context = [
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "docs/documentation-standard.md",
+    "docs/module-registry.json",
+]
+after = [2, 4]
+hitl = false
+risk = "medium"
+refine = true
+unknown = "Has Winston amended AD-9 in _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md to replace the clear-only NuGet.Config rule with packageSourceMapping?"
+references = [
+    "retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Deliver full docs checker, sample step, and release selector in Builds"
+description = "The Builds maintainer delivers the full checkout-local docs checker, stage-3 README sample step, and docs(readme) patch release selector in a tagged Hexalith.Builds release, then bumps the Hexalith.Docs workflow and submodule pins."
+verify = "Confirm the released Hexalith.Builds tag passes local and hosted Docs checks on the full 16-rule catalog, runs the stage-3 sample step with packageSourceMapping, and selects a patch only on docs(readme)."
+covers = ["R1", "R2", "R3", "R5", "R9", "R11", "R12", "R13", "R14", "R20"]
+invariants = ["NFR-5", "NFR-7"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/launch-ledger.md",
+    "docs/documentation-standard.md",
+]
+after = [4, 5, 9]
+hitl = true
+risk = "medium"
+refine = true
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "evidence — _bmad-output/initiative-docs/launch-ledger.md",
+]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Deliver docs knobs, suppressions, commit-lint ban, and Sonar decision in CiCd"
+description = "The CiCd maintainer renders readmeSamples and documentation suppressions in hexalith-ci.json, bans planning IDs in commit subjects and scopes, delivers the released Builds tag and entry-point/dev-container guards to managed modules, enacts the owner's FR-40 SonarQube Cloud disposition, and advances the Hexalith.Docs CiCd pin."
+verify = "Confirm managed module configuration renders readmeSamples and suppressions, rejects planning IDs in commit lint, pins the released Builds tag, advances the Hexalith.Docs CiCd pin, and reflects either an admitted Sonar path or recorded FR-40 descope."
+covers = ["R1", "R2", "R3", "R8", "R9", "R10", "R11", "R14"]
+invariants = ["NFR-3", "NFR-5", "NFR-7", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/launch-ledger.md",
+]
+after = [6]
+hitl = true
+risk = "medium"
+refine = true
+unknown = "Has the owner decided whether Hexalith.CiCd will admit a SonarQube Cloud workflow path or descope FR-40 and clear legacy sonarKey values?"
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "evidence — _bmad-output/initiative-docs/launch-ledger.md",
+]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Publish shared documentation rules and quickstart exception in AI.Tools"
+description = "The AI.Tools maintainer publishes the reachable documentation rules within 100 lines with the business-module mapping and updates canonical entry-point text with the quickstart exception, then advances the Hexalith.Docs AI.Tools pin."
+verify = "Run verify_agent_rules.py and validate_registry.py --check-sources on the bumped Hexalith.AI.Tools pin with zero AI.Tools rule or catalog-ID failures."
+covers = ["R15", "R16", "R17", "R18", "R19"]
+invariants = ["NFR-5", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/launch-ledger.md",
+    "docs/documentation-standard.md",
+    "scripts/adr-report-identical-bmad-context-blocks.md",
+]
+after = [4, 9]
+hitl = true
+risk = "low"
+refine = true
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "evidence — _bmad-output/initiative-docs/launch-ledger.md",
+]

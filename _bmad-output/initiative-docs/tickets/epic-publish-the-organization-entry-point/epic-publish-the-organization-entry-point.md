@@ -58,3 +58,7 @@ The front door can go live before Try it qualifies. A Go/No-go decision can reco
 - parent — _bmad-output/initiative-docs/initiative-docs.md
 - architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md
 - live launch evidence — _bmad-output/initiative-docs/launch-ledger.md
+
+## Notes
+
+- Decision: 2026-12-19 — Pin `5.1` (*Publish community and organization pages*) after `2.6` (*Deliver full docs checker, sample step, and release selector in Builds*) because `5.1` wires the `Hexalith/.github` organization-profile caller workflow.
