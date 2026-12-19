@@ -46,8 +46,8 @@ jobs:
           curl -fsSL -o /tmp/lychee.tar.gz \
             https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
           echo "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  /tmp/lychee.tar.gz" | sha256sum -c -
-          lychee_bin="$(tar -tzf /tmp/lychee.tar.gz | grep -E '(^|/)lychee$' | head -n 1)"
-          tar -xzf /tmp/lychee.tar.gz -C /tmp
+          lychee_bin="$(tar -tzf /tmp/lychee.tar.gz | awk '/(^|\/)lychee$/ && !found { print; found=1 } END { if (!found) exit 1 }')"
+          tar -xzf /tmp/lychee.tar.gz -C /tmp -- "$lychee_bin"
           mkdir -p "$HOME/.local/bin"
           install -m 0755 "/tmp/${lychee_bin}" "$HOME/.local/bin/lychee"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

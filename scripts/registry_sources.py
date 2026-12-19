@@ -10,6 +10,7 @@ DOCS = "Hexalith.Docs"
 EXTERNAL = "Hexalith.BmadSkills"
 LEDGER = "_bmad-output/initiative-docs/launch-ledger.md"
 REGISTRY = "docs/module-registry.json"
+STANDARD = "docs/documentation-standard.md"
 DOCS_CHECKERS = (
     "scripts/docs_paired_check.py",
     "scripts/markdown_utils.py",
@@ -20,7 +21,7 @@ DOCS_CHECKERS = (
     "scripts/verify_readme_samples.py",
     "scripts/verify_agent_rules.py",
 )
-CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", "docs/documentation-standard.md",
+CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", STANDARD,
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",
            *DOCS_CHECKERS)
 CHECKER = "Github/lib/docs_check.py"
@@ -76,7 +77,8 @@ def source_pins(root, revision=None):
 def preview_inputs(root, revision, registry, registry_path):
     """Only the canonical catalog and its supporting files can attest to a commit."""
     tree = GitTree(root, revision, CATALOG)
-    changed = git(root, "diff", "--no-ext-diff", "--name-only", revision, "--", *CATALOG).splitlines()
+    changed = git(root, "diff", "--no-ext-diff", "--no-renames", "--name-only", revision,
+                  "--", *CATALOG, ".github").splitlines()
     # Git diff can omit untracked files and changes hidden by index flags.
     for path in CATALOG:
         local = root / path
@@ -175,6 +177,61 @@ class GitTree:
         if path not in self.files:
             raise ValueError(f"missing source file {path}")
         return git(self.repo, "cat-file", "blob", f"{self.revision}:{path}")
+
+
+def reject_symlinks(path):
+    """Check every component before reading a local input, including a broken link."""
+    for candidate in (*reversed(path.parents), path):
+        if candidate.is_symlink():
+            raise ValueError(f"unsafe preview path: symlink at {candidate}")
+
+
+class DocsWorkingTree(GitTree):
+    """Expose current Docs files, including untracked additions and excluding deletions."""
+
+    def __init__(self, root):
+        reject_symlinks(root)
+        self.repo = root
+        self.files = set()
+        paths = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        # Skip unrelated links (e.g. editor integrations) without following them.
+        checked = {"README.md", "AGENTS.md", "CLAUDE.md", "docs", "src", ".github", "templates"}
+        directories = {root}
+        for path in paths.split("\0"):
+            if not path or path.startswith("references/"):
+                continue
+            # A tracked directory can be replaced by an ignored or broken link.
+            local = root
+            for part in path.split("/")[:-1]:
+                local /= part
+                if local not in directories:
+                    if local.is_symlink():
+                        raise ValueError(f"unsafe preview path: symlink at {local}")
+                    directories.add(local)
+            local = root / path
+            if local.is_symlink():
+                if path.partition("/")[0] in checked:
+                    raise ValueError(f"unsafe preview path: symlink at {path}")
+            elif local.is_file():
+                self.files.add(path)
+
+    def read(self, path):
+        if path not in self.files:
+            raise ValueError(f"missing source file {path}")
+        local = self.repo / path
+        reject_symlinks(local)
+        return local.read_text(encoding="utf-8-sig")
+
+
+def docs_inputs(root, pins, registry_path=None, *, committed=False):
+    """Select one Docs view for the default registry, standards, config and content."""
+    tree = GitTree(root, pins[DOCS], []) if committed else DocsWorkingTree(root)
+    if registry_path is None:
+        content = tree.read(REGISTRY)
+    else:
+        reject_symlinks(registry_path)
+        content = registry_path.read_text(encoding="utf-8-sig")
+    return json.loads(content), tree
 
 
 def project_properties(element, conditional=False):

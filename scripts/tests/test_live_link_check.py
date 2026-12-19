@@ -1,13 +1,19 @@
+import io
 import json
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from live_link_check import (
+    BrokenLink,
     DriftEntry,
+    LinkSource,
+    main,
+    update_pinned_issue,
     check_pin_drift,
     clean_external_url,
     collect_external_urls,
@@ -178,6 +184,96 @@ class LiveLinkCheckTests(unittest.TestCase):
         self.assertEqual(len(broken), 1)
         self.assertEqual(broken[0].url, "https://docs.dapr.io/")
         self.assertEqual([s.repository for s in broken[0].sources], ["Hexalith.Alpha", "Hexalith.Beta"])
+
+    def test_fragment_removal_preserves_path_and_anchor_punctuation(self):
+        base = "https://docs.dapr.io/guide."
+        url = base + "#intro,;:"
+        for include, expected in ((False, base), (True, url)):
+            urls, _, _ = collect_external_urls(
+                ROOT, ["A"], {"A": "a" * 40}, trees={"A": make_tree({"README.md": f"[guide]({url})"})},
+                include_fragments=include,
+            )
+            self.assertEqual(list(urls), [expected])
+            broken = parse_lychee_json(
+                {"error_map": {"in": [{"url": expected}]}}, urls, include_fragments=include
+            )
+            self.assertEqual(broken[0].sources, (LinkSource("A", "README.md", 1),))
+
+    def test_fragment_policy_matches_lychee_and_preserves_every_source(self):
+        base = "https://docs.dapr.io/guide?q=1"
+        tree = make_tree({"README.md": f"[a]({base}#a)\n[b]({base}#b)\n"})
+        pins = {"A": "a" * 40}
+        for include in (False, True):
+            with self.subTest(include=include):
+                urls, raw, _ = collect_external_urls(
+                    ROOT, ["A", "A"], pins, trees={"A": tree}, include_fragments=include
+                )
+                self.assertEqual(raw, 2)
+                self.assertEqual(list(urls), [base + "#a", base + "#b"] if include else [base])
+
+                def fake_run(cmd, **kwargs):
+                    if cmd[1] == "--version":
+                        return subprocess.CompletedProcess(cmd, 0, stdout="lychee 0.24.2\n")
+                    self.assertEqual("--include-fragments" in cmd, include)
+                    self.assertEqual(Path(cmd[-1]).read_text().splitlines(), list(urls))
+                    errors = [{"url": base + suffix, "status": "Timeout"} for suffix in ("#a", "#b")]
+                    return subprocess.CompletedProcess(cmd, 2, stdout=json.dumps({"error_map": {"in": errors}}))
+
+                with patch("live_link_check.subprocess.run", side_effect=fake_run):
+                    broken, _ = run_lychee(urls, include_fragments=include)
+                self.assertEqual([link.url for link in broken], list(urls))
+                self.assertEqual([s.line for link in broken for s in link.sources], [1, 2])
+
+    def test_wrong_version_stops_before_execution_and_bad_tool_output_fails(self):
+        urls = {"https://docs.dapr.io/": []}
+        for version in ("lychee 0.24.20", "lychee 0.24.2-beta", "lychee 0.24.1"):
+            with patch("live_link_check.subprocess.run", return_value=subprocess.CompletedProcess([], 0, version)) as run:
+                with self.assertRaisesRegex(ValueError, "expected lychee"):
+                    run_lychee(urls)
+                run.assert_called_once()
+        for code, output in ((1, ""), (0, "bad json"), (2, "{}")):
+            with patch("live_link_check.subprocess.run", side_effect=[
+                subprocess.CompletedProcess([], 0, "lychee 0.24.2"),
+                subprocess.CompletedProcess([], code, output, "failure"),
+            ]), self.assertRaises(ValueError):
+                run_lychee(urls)
+
+    def test_update_issue_paginates_past_pull_requests_before_patch_or_create(self):
+        first = [{"number": 1, "title": "report", "pull_request": {}}] + [{"title": "other"}] * 99
+        for second, method, suffix in (([{"title": "report", "number": 123}], "PATCH", "/123"), ([], "POST", "")):
+            responses = [io.BytesIO(json.dumps(body).encode()) for body in (first, second, {"html_url": "result"})]
+            with patch("live_link_check.urlopen", side_effect=responses) as api:
+                self.assertEqual(update_pinned_issue("owner/repo", "report", "body", token="test"), "result")
+            requests = [call.args[0] for call in api.call_args_list]
+            self.assertEqual([r.get_method() for r in requests], ["GET", "GET", method])
+            self.assertIn("&page=1", requests[0].full_url)
+            self.assertIn("&page=2", requests[1].full_url)
+            self.assertTrue(requests[2].full_url.endswith("/issues" + suffix))
+            self.assertEqual(json.loads(requests[2].data), {"title": "report", "body": "body"})
+
+    def test_live_cli_modes_and_failures_are_offline(self):
+        repo = "Hexalith.Docs"
+        selection = ["--repo", repo, "--repo", repo]
+        failed = BrokenLink("https://docs.dapr.io/", "404", (LinkSource(repo, "README.md", 3),))
+        with (patch("live_link_check.run_lychee", return_value=([failed], "lychee 0.24.2")) as run,
+              patch("live_link_check.check_pin_drift", return_value=[]) as drift,
+              patch("live_link_check.update_pinned_issue", side_effect=OSError("issue failed")),
+              redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err):
+            self.assertEqual(main([*selection, "--dry-run", "--weekly", "--update-issue", "owner/repo"]), 0)
+            run.assert_not_called()
+            drift.assert_not_called()
+            self.assertIn("across 1 repository", out.getvalue())
+            self.assertEqual(main(selection), 1)
+            self.assertIn("Broken destinations:** 1", out.getvalue())
+            self.assertEqual(main([*selection, "--weekly"]), 0)
+            self.assertEqual(drift.call_args.args[0], [repo])
+            self.assertEqual(main([*selection, "--weekly", "--update-issue", "owner/repo"]), 1)
+            self.assertIn("issue failed", err.getvalue())
+            run.return_value = ([], "lychee 0.24.2")
+            self.assertEqual(main(selection), 0)
+            run.side_effect = ValueError("tool failed")
+            self.assertEqual(main([*selection, "--weekly"]), 1)
+            self.assertIn("tool failed", err.getvalue())
 
 
 if __name__ == "__main__":

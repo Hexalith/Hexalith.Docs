@@ -1,16 +1,21 @@
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from registry_sources import DOCS, GitTree
+from docs_paired_check import Finding, run_paired_check
+from registry_sources import DOCS, REGISTRY, STANDARD, GitTree
 from validate_registry import ROOT, rule_catalog
 from verify_agent_rules import (
     AI_TOOLS_REPO,
+    ENTRY_POINTS,
     check_ai_tools_doc_rules,
     check_repo_entry_points,
     extract_marker_blocks,
@@ -407,6 +412,128 @@ class VerifyAgentRulesTests(unittest.TestCase):
         findings, info = check_ai_tools_doc_rules(fragment_tree, self.catalog)
         self.assertTrue(info["reachable"])
         self.assertEqual(findings, [])
+
+    def test_midfile_marker_splice_preserves_line_numbers_and_unrelated_blanks(self):
+        canonical = "Quickstarts are not repository work.\n\nSecond\n\n\nLast"
+        with_block = canonical.replace("Second", CICD_BLOCK + "\nSecond")
+        files = dict.fromkeys(ENTRY_POINTS, canonical)
+        files["CLAUDE.md"] = with_block
+        findings, _ = check_repo_entry_points(DOCS, make_tree(files), canonical)
+        self.assertEqual(findings, [])
+        files["CLAUDE.md"] = with_block.replace("Second", "Changed")
+        findings, _ = check_repo_entry_points(DOCS, make_tree(files), canonical)
+        self.assertEqual([f.line for f in findings], [7, 7])
+
+    def test_malformed_canonical_markers_once_when_checking_multiple_siblings(self):
+        files = dict.fromkeys(ENTRY_POINTS, CANONICAL_WITH_EXCEPTION)
+        siblings = [DOCS, "Hexalith.Sample"]
+        trees = {name: make_tree(files) for name in siblings}
+        canonical = CANONICAL_WITH_EXCEPTION + "<!-- hexalith-cicd:end -->\n<!-- bmad:context -->"
+        trees[AI_TOOLS_REPO] = make_tree({**files, "AGENTS.md": canonical})
+        _, errors = load_canonical_baseline(trees[AI_TOOLS_REPO])
+        self.assertEqual([f.line for f in errors], [11, 12])
+        for selected in (siblings, [AI_TOOLS_REPO, *siblings, DOCS, AI_TOOLS_REPO]):
+            findings, _, summaries, _ = run_agent_rules_check(
+                ROOT, {"modules": [make_row(name) for name in trees]}, repos=selected,
+                pins=dict.fromkeys(trees, "a" * 40), trees=trees, catalog_rules=self.catalog,
+            )
+            for error in errors:
+                self.assertEqual(findings.count(error), 1)
+            for name in summaries:
+                count = sum(f.repository == name for f in findings)
+                self.assertEqual(summaries[name]["findingsCount"], count)
+
+    def test_visible_references_titles_and_github_file_links_reach_rules(self):
+        rules = "hexalith-docs-instructions.md"
+        github = f"https://github.com/Hexalith/{AI_TOOLS_REPO}/blob/refs/heads/main/{rules}"
+        for text, expected in (
+            (f'[Docs](./{rules}#rules "Instructions")', True),
+            (f'[Docs][REF]\n\n[ref]: <{rules}> "Instructions"', True),
+            (f'[Docs][My Ref]\n\n[my  REF]: other.md\n[My Ref]: {rules}', False),
+            (f'[Docs][]\n\n[docs]: {rules}', True),
+            (f'[Docs]({github}#intro)', True),
+            (f'<https://raw.githubusercontent.com/Hexalith/{AI_TOOLS_REPO}/main/{rules}>', True),
+            (f'\x60[Docs]({rules})\x60', False),
+            (f'\x60[Docs][ref]\x60\n\n[ref]: {rules}', False),
+            (f'![Docs]({rules})', False),
+            (f'![Docs][ref]\n\n[ref]: {rules}', False),
+            (f'[Docs]({github.replace(AI_TOOLS_REPO, DOCS)})', False),
+            (f'[Docs]({github.replace("/main/", "/topic/")})', False),
+        ):
+            with self.subTest(text=text):
+                _, info = check_ai_tools_doc_rules(make_tree({
+                    "hexalith-llm-instructions.md": text,
+                    rules: "D-README business module technical module domain module.",
+                }), self.catalog)
+                self.assertEqual(info["reachable"], expected)
+
+    def test_audit_categories_ignore_reworded_hints_without_changing_json(self):
+        registry = {"modules": [make_row(AI_TOOLS_REPO), make_row(DOCS, ci_owner_target="caller")]}
+        pins = {AI_TOOLS_REPO: "a" * 40, DOCS: "b" * 40}
+        trees = {
+            AI_TOOLS_REPO: make_tree({}),
+            DOCS: make_tree({"README.md": (
+                "Domain module\n![badge](https://badgen.net/badge/status/ok)\n"
+                "## Quickstart\n### Run it\naspire run\n"
+            )}),
+        }
+        findings, _, _ = run_paired_check(ROOT, registry, pins=pins, trees=trees)
+        changed = [replace(f, hint="Different wording.") for f in findings]
+        self.assertTrue(all("category" not in f.to_record() for f in changed))
+        with patch("verify_agent_rules.run_paired_check", return_value=(changed, 0, {})):
+            report = generate_audit_report(ROOT, registry, pins=pins, trees=trees)
+        self.assertIn("| Hexalith.Docs | `bbbbbbbbbbbb` | 1 | 1 | `ci.yml` | `none` | no | 1 | 1 |", report)
+        self.assertIn("Gate 7 remains open", report)
+
+    def test_real_cli_modes_repeated_selection_and_committed_audit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "docs"
+            # Reuse only local Git objects. No checkout or submodules are required.
+            subprocess.run(["git", "clone", "-q", "--no-checkout", "--no-recurse-submodules",
+                            str(ROOT), str(root)], check=True)
+            (root / "docs").mkdir()
+            (root / ".github").mkdir()
+            (root / STANDARD).write_bytes((ROOT / STANDARD).read_bytes())
+            (root / REGISTRY).write_text(json.dumps({"modules": [make_row(DOCS, ci_owner_target="caller")]}))
+            (root / ".github/hexalith-docs.json").write_text('{"mode":"fail"}')
+            command = [sys.executable, str(ROOT / "scripts/verify_agent_rules.py"), "--root", str(root),
+                       "--repo", DOCS, "--repo", DOCS]
+            for mode, expected in (("warn", 0), ("fail", 1), ("config", 1)):
+                result = subprocess.run([*command, "--mode", mode], capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                findings = [json.loads(row) for row in result.stdout.splitlines()[:-1]]
+                self.assertEqual([f["file"] for f in findings], list(ENTRY_POINTS))
+            override = root / "override.json"
+            override.write_bytes((root / REGISTRY).read_bytes())
+            (root / REGISTRY).write_text("broken")
+            (root / STANDARD).write_text("broken")
+            result = subprocess.run([*command, "--committed"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            audit = root / "audit.md"
+            fail_command = [*command, "--mode", "fail", "--registry", str(override)]
+            committed = subprocess.run([*fail_command, "--committed"], capture_output=True, text=True)
+            result = subprocess.run([*fail_command, "--audit-report", str(audit)], capture_output=True, text=True)
+            self.assertIn("| Hexalith.Docs |", audit.read_text())
+            self.assertEqual(result.returncode, committed.returncode, result.stderr)
+            self.assertEqual(result.stdout, committed.stdout)
+
+    def test_agent_preview_rejects_symlink_and_truncates_summary_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            (root / ".github").symlink_to(ROOT / ".github", target_is_directory=True)
+            with (patch("verify_agent_rules.source_pins", return_value={DOCS: "a"*40}),
+                  redirect_stderr(io.StringIO()) as errors):
+                self.assertEqual(main(["--root", tmp, "--registry", str(ROOT / REGISTRY)]), 1)
+                self.assertIn("symlink", errors.getvalue())
+            summary = root / "summary.md"
+            records = [Finding(DOCS, "AGENTS.md", i, "D-PROMPT", "fail", "<é>&" * 200) for i in range(1, 200)]
+            with (patch("verify_agent_rules.run_agent_rules_check", return_value=(records, {}, {}, {})),
+                  redirect_stdout(io.StringIO()) as out):
+                self.assertEqual(main(["--mode", "fail", "--summary", str(summary)]), 1)
+            self.assertLess(summary.stat().st_size, 256 * 1024)
+            self.assertIn("truncated", summary.read_text())
+            self.assertEqual([json.loads(r) for r in out.getvalue().splitlines()[:-1]], [f.to_record() for f in records])
 
 
 if __name__ == "__main__":

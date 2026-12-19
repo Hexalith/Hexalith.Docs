@@ -1,10 +1,12 @@
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from calibrate_planning import classify_hit, render_report, run_calibration
+from calibrate_planning import CalibrationHit, RepoCalibration, classify_hit, file_identity, render_report, run_calibration
 from registry_sources import DOCS, EXTERNAL, GitTree
 from validate_registry import ROOT
 
@@ -84,6 +86,40 @@ class CalibratePlanningTests(unittest.TestCase):
         repo00 = next(r for r in results if r.repository == "Hexalith.Repo00")
         dispositions = {hit.disposition for hit in repo00.hits}
         self.assertEqual(dispositions, {"true-positive", "false-positive", "pinned-sha"})
+
+    def test_identity_compares_raw_blob_bytes_including_bom(self):
+        blob = b"\xef\xbb\xbftext\r\n"
+        with (tempfile.TemporaryDirectory() as tmp, patch("calibrate_planning.git", return_value="abc\n"),
+              patch("calibrate_planning.git_bytes", return_value=blob) as read):
+            root = Path(tmp)
+            (root / "page").write_bytes(blob)
+            self.assertEqual(file_identity(root, "HEAD", "page"), "blob `abc`")
+            read.assert_called_once_with(root, "cat-file", "blob", "abc")
+            (root / "page").write_bytes(blob[3:])
+            self.assertIn("working sha256", file_identity(root, "HEAD", "page"))
+
+    def test_pinned_rule_count_and_identity_ignore_working_standard(self):
+        standard = "| Rule | Requirement | Verification |\n|---|---|---|\n| D-README | Root | Check |"
+        with (patch("calibrate_planning.git", return_value="abc\n") as git,
+              patch("calibrate_planning.file_identity", return_value="working")):
+            report = render_report(ROOT, {DOCS: "f" * 40}, [], standard=standard)
+        git.assert_called_once_with(ROOT, "rev-parse", "--verify", "f" * 40 + ":docs/documentation-standard.md")
+        self.assertIn("1 rules) | blob `abc` |", report)
+
+    def test_all_table_widths_survive_pipes_in_patterns_and_hits(self):
+        hit = CalibrationHit(DOCS, "a|b.md", 2, "A|B", "x|y", "true-positive")
+        item = RepoCalibration(DOCS, "f" * 40, (hit.file,), (hit,), "note|extra")
+        report = render_report(ROOT, {DOCS: item.revision}, [item])
+        self.assertIn(r"N?FR\|UJ\|SM", report)
+        self.assertIn(r"`a\|b.md` | 2 | `A\|B` | `x\|y`", report)
+        width = None
+        for line in report.splitlines():
+            if line.startswith("|"):
+                actual = len(re.findall(r"(?<!\\)\|", line))
+                width = width or actual
+                self.assertEqual(actual, width, line)
+            else:
+                width = None
 
     def test_r2_missing_local_git_object_fails_explicitly(self):
         pins = {DOCS: "f" * 40, EXTERNAL: "e" * 40}

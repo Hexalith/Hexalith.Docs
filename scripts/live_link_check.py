@@ -22,7 +22,7 @@ from docs_paired_check import (
     open_tree,
     repo_path,
 )
-from registry_sources import DOCS, REGISTRY, GitTree, source_pins
+from registry_sources import DOCS, GitTree, docs_inputs, source_pins
 from validate_registry import ROOT
 
 DEFAULT_ISSUE_TITLE = "Weekly documentation live-link report"
@@ -56,9 +56,9 @@ class DriftEntry:
     status: str
 
 
-def clean_external_url(raw_url: str) -> str | None:
+def clean_external_url(raw_url: str, *, include_fragments: bool = False) -> str | None:
     """Return a canonicalized external HTTP(S) URL or None for local/placeholder links."""
-    url = raw_url.strip().rstrip(".,;:")
+    url = raw_url.strip()
     if not url or PLACEHOLDER_RE.search(url):
         return None
     parsed = urlsplit(url)
@@ -80,7 +80,7 @@ def clean_external_url(raw_url: str) -> str | None:
             userinfo = f"{userinfo}:{parsed.password}"
         netloc = f"{userinfo}@{netloc}"
     path = parsed.path or "/"
-    return urlunsplit((scheme, netloc, path, parsed.query, parsed.fragment))
+    return urlunsplit((scheme, netloc, path, parsed.query, parsed.fragment if include_fragments else ""))
 
 
 def collect_external_urls(
@@ -90,6 +90,7 @@ def collect_external_urls(
     *,
     trees: dict[str, GitTree] | None = None,
     ci_owners: dict[str, str | None] | None = None,
+    include_fragments: bool = False,
 ) -> tuple[dict[str, list[LinkSource]], int, dict[str, int]]:
     """Extract and deduplicate external HTTP(S) URLs across checked pages offline.
 
@@ -99,7 +100,7 @@ def collect_external_urls(
     raw_count = 0
     suppressions_by_repo: dict[str, int] = {}
 
-    for name in repos:
+    for name in dict.fromkeys(repos):
         if trees is not None and name in trees:
             tree = trees[name]
         else:
@@ -110,7 +111,7 @@ def collect_external_urls(
         for page in sorted(checked_pages):
             content = tree.read(page)
             for lineno, raw_url, _is_image in extract_links(content):
-                url = clean_external_url(raw_url)
+                url = clean_external_url(raw_url, include_fragments=include_fragments)
                 if url is None:
                     continue
                 raw_count += 1
@@ -128,7 +129,9 @@ def collect_external_urls(
     return ordered, raw_count, suppressions_by_repo
 
 
-def parse_lychee_json(payload: dict[str, object], url_map: dict[str, list[LinkSource]]) -> list[BrokenLink]:
+def parse_lychee_json(
+    payload: dict[str, object], url_map: dict[str, list[LinkSource]], *, include_fragments: bool = False
+) -> list[BrokenLink]:
     """Map lychee JSON error/timeout entries back to deduplicated source locations."""
     failures: dict[str, str] = {}
     for map_key in ("error_map", "fail_map", "timeout_map"):
@@ -144,7 +147,7 @@ def parse_lychee_json(payload: dict[str, object], url_map: dict[str, list[LinkSo
                 url = entry.get("url")
                 if not isinstance(url, str):
                     continue
-                canonical = clean_external_url(url) or url
+                canonical = clean_external_url(url, include_fragments=include_fragments) or url
                 status_obj = entry.get("status")
                 if isinstance(status_obj, dict):
                     text = str(status_obj.get("text") or "").strip()
@@ -174,6 +177,7 @@ def run_lychee(
     *,
     lychee_bin: str = "lychee",
     timeout_seconds: int = 20,
+    include_fragments: bool = False,
 ) -> tuple[list[BrokenLink], str]:
     """Run lychee on deduplicated URLs and return (broken_links, lychee_version)."""
     if not url_map:
@@ -186,6 +190,8 @@ def run_lychee(
     if version_proc.returncode != 0:
         raise ValueError(f"lychee --version failed: {version_proc.stderr.strip()}")
     version_text = version_proc.stdout.strip()
+    if not re.fullmatch(rf"lychee v?{re.escape(EXPECTED_LYCHEE_VERSION)}", version_text):
+        raise ValueError(f"expected lychee v{EXPECTED_LYCHEE_VERSION}, found {version_text!r}")
 
     with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as handle:
         temp_path = Path(handle.name)
@@ -199,6 +205,7 @@ def run_lychee(
                 "--format", "json",
                 "--no-progress",
                 "--timeout", str(timeout_seconds),
+                *(["--include-fragments"] if include_fragments else []),
                 str(temp_path),
             ],
             capture_output=True,
@@ -218,7 +225,12 @@ def run_lychee(
     except json.JSONDecodeError as error:
         raise ValueError(f"lychee returned invalid JSON: {error}") from error
 
-    return parse_lychee_json(payload, url_map), version_text
+    if not isinstance(payload, dict):
+        raise ValueError("lychee returned an invalid report")
+    broken = parse_lychee_json(payload, url_map, include_fragments=include_fragments)
+    if proc.returncode == 2 and not broken:
+        raise ValueError("lychee reported failures without any link details")
+    return broken, version_text
 
 
 def fetch_default_branch_sha(repo_name: str, *, token: str | None = None, timeout: int = 15) -> str:
@@ -350,27 +362,34 @@ def update_pinned_issue(
         "Content-Type": "application/json",
         "User-Agent": "Hexalith-Docs-Live-Link-Check",
     }
-    query = urlencode({"state": "open", "per_page": 100})
-    list_url = f"https://api.github.com/repos/{target_repo}/issues?{query}"
-    with urlopen(Request(list_url, headers=headers), timeout=timeout) as response:
-        issues = json.loads(response.read().decode("utf-8"))
-
-    existing = next(
-        (issue for issue in issues if isinstance(issue, dict) and issue.get("title") == title and "pull_request" not in issue),
-        None,
-    )
+    issues_url = f"https://api.github.com/repos/{target_repo}/issues"
+    page = 1
+    while True:
+        query = urlencode({"state": "open", "per_page": 100, "page": page})
+        with urlopen(Request(f"{issues_url}?{query}", headers=headers), timeout=timeout) as response:
+            issues = json.loads(response.read().decode("utf-8"))
+        if not isinstance(issues, list) or not all(isinstance(issue, dict) for issue in issues):
+            raise ValueError("unexpected GitHub issue listing")
+        existing = next(
+            (issue for issue in issues if issue.get("title") == title and "pull_request" not in issue), None
+        )
+        if existing is not None or len(issues) < 100:
+            break
+        page += 1
     payload = json.dumps({"title": title, "body": body}).encode("utf-8")
     if existing is not None:
-        number = existing["number"]
-        patch_url = f"https://api.github.com/repos/{target_repo}/issues/{number}"
-        req = Request(patch_url, data=payload, headers=headers, method="PATCH")
+        number = existing.get("number")
+        if not isinstance(number, int):
+            raise ValueError("missing GitHub issue number")
+        req = Request(f"{issues_url}/{number}", data=payload, headers=headers, method="PATCH")
     else:
-        create_url = f"https://api.github.com/repos/{target_repo}/issues"
-        req = Request(create_url, data=payload, headers=headers, method="POST")
+        req = Request(issues_url, data=payload, headers=headers, method="POST")
 
     with urlopen(req, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
-    return str(result.get("html_url") or result.get("url") or "")
+    if not isinstance(result, dict) or not (result.get("html_url") or result.get("url")):
+        raise ValueError("missing GitHub issue URL")
+    return result.get("html_url") or result["url"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -380,6 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", action="append", dest="repos", help="check a single repository (repeatable)")
     parser.add_argument("--weekly", action="store_true", help="check all 21 repositories with pin-drift report")
     parser.add_argument("--dry-run", action="store_true", help="extract and print deduplicated URLs offline")
+    parser.add_argument("--include-fragments", action="store_true", help="preserve and check URL fragments")
     parser.add_argument("--lychee", default="lychee", help="path to lychee v0.24.2 executable")
     parser.add_argument("--skip-drift", action="store_true", help="skip live default-branch pin drift queries")
     parser.add_argument("--output", type=Path, help="write Markdown report to this path")
@@ -388,22 +408,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--issue-title", default=DEFAULT_ISSUE_TITLE, help="title of the pinned report issue")
     args = parser.parse_args(argv)
 
-    registry_path = args.registry or (args.root / REGISTRY)
     try:
-        registry = json.loads(registry_path.read_text(encoding="utf-8"))
         pins = source_pins(args.root)
+        registry, docs = docs_inputs(args.root, pins, args.registry, committed=True)
         known_repos = sorted(row["name"] for row in registry["modules"])
         ci_owners = {row["name"]: row.get("ciOwnerTarget") for row in registry["modules"]}
         if args.repos:
             unknown = [name for name in args.repos if name not in known_repos]
             if unknown:
                 raise ValueError(f"unknown repository in registry: {', '.join(unknown)}")
-            selected = args.repos
+            selected = list(dict.fromkeys(args.repos))
         else:
             selected = known_repos
 
         url_map, raw_count, suppressions_by_repo = collect_external_urls(
-            args.root, selected, pins, ci_owners=ci_owners
+            args.root, selected, pins, ci_owners=ci_owners, trees={DOCS: docs}, include_fragments=args.include_fragments
         )
 
         if args.dry_run:
@@ -416,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
 
-        broken, version_text = run_lychee(url_map, lychee_bin=args.lychee)
+        broken, version_text = run_lychee(url_map, lychee_bin=args.lychee, include_fragments=args.include_fragments)
         token = os.environ.get("GITHUB_TOKEN")
         drift = None
         if args.weekly and not args.skip_drift:
@@ -450,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
 
-    return 0
+    return 1 if args.repos and broken and not args.weekly else 0
 
 
 if __name__ == "__main__":

@@ -6,10 +6,10 @@ Offline warning-mode calibration of candidate `D-PLANNING` patterns across all 2
 
 | Input | Revision / Identity |
 | --- | --- |
-| Docs baseline commit | `488028505716b781a54847386af98da9f1e30060` |
-| Rule catalog (`docs/documentation-standard.md`, 16 rules) | working sha256:`1f3daa125d7b6ed008c34b587de3c7a9e381daba7c421994288a5d00d297de1b` (base blob `88d1db920ded09a74d5e65f7966614f606c719d8`) |
-| Calibration script (`scripts/calibrate_planning.py`) | working sha256:`2e79a4295e0c79dd4409bbbe9fa55cb85be7284c375cc64c30109768cabf16a6` |
-| Paired checker (`scripts/docs_paired_check.py`) | working sha256:`7bf1be40b97943bac63af33d972e585845393b037676caaa81fe6bf52ab62d75` |
+| Docs baseline commit | `1ead0fb2419c6b98399c792302c2112738fdec20` |
+| Rule catalog (`docs/documentation-standard.md`, 16 rules) | blob `1c1ac7b03fc0098911a7bc7076c0e8c5358d5094` |
+| Calibration script (`scripts/calibrate_planning.py`) | working sha256:`bb23b2d952e1bbab12740a0ebb0ed5ebace8bb1fbb3088929e184759d68954df` (base blob `65074b09e11618f212c89e7820fe9fdfdd506c90`) |
+| Paired checker (`scripts/docs_paired_check.py`) | working sha256:`1c3d3ed474ca04f01c3a914cb5e31a38b40abd9ec31da46a521c6790c57a139b` (base blob `bf32d7154c1d32e39ae51bfdb078b578b588582c`) |
 | Pinned Builds repository | `94e0d13a358b8e945fd20245eb46043a36fbde36` |
 | Pinned Builds checker (`Github/lib/docs_check.py`) | blob `70d458dac161cb0626c10030510690c5eebd9f85` |
 
@@ -20,7 +20,7 @@ Offline warning-mode calibration of candidate `D-PLANNING` patterns across all 2
 | `bmad-output` | `_bmad-output` |
 | `epic-id` | `\bEpic\s+\d+\b` |
 | `story-id` | `\bStory\s+\d+(?:\.\d+)*\b` |
-| `req-id` | `\b(?:N?FR|UJ|SM)-\d+\b` |
+| `req-id` | `\b(?:N?FR\|UJ\|SM)-\d+\b` |
 | `action-run` | `actions/runs/\d+` |
 | `sha-40` | `(?<![0-9a-fA-F])[0-9a-f]{40}(?![0-9a-fA-F])` |
 
@@ -52,7 +52,7 @@ Offline warning-mode calibration of candidate `D-PLANNING` patterns across all 2
 | Hexalith.CiCd | `e559db1ac9fe8cc275b3c85261497257fd8ac8e4` | 3 | 6 | 6 | 0 | 0 | 3 checked page(s) |
 | Hexalith.Commons | `43c6a4dbf274f9ac2e7e1a292eeb3e01a3775716` | 7 | 0 | 0 | 0 | 0 | 7 checked page(s) |
 | Hexalith.Conversations | `cb6e54665b737b36cc07a91fda9cdadc1dfa135e` | 6 | 39 | 39 | 0 | 0 | 6 checked page(s) |
-| Hexalith.Docs | `488028505716b781a54847386af98da9f1e30060` | 4 | 0 | 0 | 0 | 0 | 4 checked page(s) |
+| Hexalith.Docs | `1ead0fb2419c6b98399c792302c2112738fdec20` | 4 | 0 | 0 | 0 | 0 | 4 checked page(s) |
 | Hexalith.EventStore | `a4790079368b969986f846cf5bb7742aa775b676` | 15 | 24 | 24 | 0 | 0 | 15 checked page(s) |
 | Hexalith.Folders | `6c01fad3700336f55f53cb979e557488dc4a2079` | 1 | 4 | 4 | 0 | 0 | 1 checked page(s) |
 | Hexalith.FrontComposer | `bd07c121e3f8e97a8a600ddbd600132ed340a5a2` | 6 | 8 | 8 | 0 | 0 | 6 checked page(s) |

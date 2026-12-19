@@ -4,7 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1031,7 +1031,7 @@ class DocsPairedCheckTests(unittest.TestCase):
             registry = Path(tmp) / "registry.json"
             row = make_row(DOCS, description="A deliberately different confirmed description.")
             registry.write_text(json.dumps({"modules": [row]}), encoding="utf-8")
-            command = [sys.executable, str(ROOT / "scripts/docs_paired_check.py"), "--registry", str(registry)]
+            command = [sys.executable, str(ROOT / "scripts/docs_paired_check.py"), "--committed", "--registry", str(registry)]
             pinned = GitTree(ROOT, source_pins(ROOT)[DOCS], {".github"})
             config_mode = load_repo_config(pinned, DOCS, ci_owner_target=row["ciOwnerTarget"]).mode
             for mode, expected in (("warn", 0), ("config", int(config_mode == "fail")), ("fail", 1)):
@@ -1045,6 +1045,63 @@ class DocsPairedCheckTests(unittest.TestCase):
             bad = subprocess.run(command + ["--repo", "Unknown"], capture_output=True, text=True)
             self.assertEqual(bad.returncode, 1)
             self.assertIn("unknown repository", bad.stderr)
+
+    def test_preview_reads_current_registry_config_and_added_or_deleted_docs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            registry = root / "docs/module-registry.json"
+            row = make_row(DOCS)
+            sha = init_temp_git_repo(root, {
+                "docs/module-registry.json": json.dumps({"modules": [row]}),
+                "README.md": "Sample module description.\n## Quickstart\n### Start here\n",
+                "docs/deleted.md": "Story 3.2\n",
+                ".github/hexalith-docs.json": '{"mode":"warn"}',
+            })
+            args = ["--root", tmp, "--repo", DOCS, "--mode", "config"]
+            row["description"] = "Changed."
+            registry.write_text(json.dumps({"modules": [row]}))
+            (root / "docs/deleted.md").unlink()
+            (root / "docs/added.md").write_text("Story 1.1\n")
+            (root / "README.md").write_text(
+                "Sample module description.\n## Quickstart\n### Start here\n"
+                "[New](https://github.com/Hexalith/Hexalith.Docs/blob/main/docs/added.md)\n"
+            )
+            (root / ".github/hexalith-docs.json").write_text('{"mode":"fail"}')
+            with patch("docs_paired_check.source_pins", return_value={DOCS: sha}):
+                with redirect_stdout(io.StringIO()) as preview:
+                    self.assertEqual(main(args), 1)
+                records = [json.loads(line) for line in preview.getvalue().splitlines()[:-1]]
+                self.assertEqual([(r["file"], r["rule"]) for r in records],
+                                 [("README.md", "D-IDENTITY"), ("docs/added.md", "D-PLANNING")])
+                with redirect_stdout(io.StringIO()) as committed:
+                    self.assertEqual(main([*args, "--committed"]), 0)
+                self.assertIn("docs/deleted.md", committed.getvalue())
+                self.assertNotIn("D-IDENTITY", committed.getvalue())
+                with redirect_stdout(io.StringIO()) as override:
+                    self.assertEqual(main([*args, "--committed", "--registry", str(registry)]), 0)
+                self.assertIn("D-IDENTITY", override.getvalue())
+
+    def test_preview_rejects_file_and_parent_symlinks_even_for_registry_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sha = init_temp_git_repo(root, {
+                "docs/module-registry.json": json.dumps({"modules": [make_row(DOCS)]}),
+                "README.md": "Sample module description.\n",
+            })
+            args = ["--root", tmp, "--repo", DOCS]
+            with (patch("docs_paired_check.source_pins", return_value={DOCS: sha}),
+                  redirect_stderr(io.StringIO()) as errors, redirect_stdout(io.StringIO())):
+                readme = root / "README.md"
+                readme.unlink()
+                readme.symlink_to(root / "missing")
+                self.assertEqual(main(args), 1)
+                readme.unlink()
+                (root / "docs").rename(root / "real")
+                (root / "docs").symlink_to(root / "real", target_is_directory=True)
+                self.assertEqual(main(args), 1)
+                self.assertEqual(main([*args, "--committed"]), 0)
+                self.assertEqual(main([*args, "--committed", "--registry", str(root / "docs/module-registry.json")]), 1)
+                self.assertEqual(errors.getvalue().count("symlink"), 3)
 
     def test_main_hidden_readme_and_valid_off_configuration(self):
         repo = "Hexalith.Sample"

@@ -17,7 +17,7 @@ from docs_paired_check import (
     open_tree,
     repo_path,
 )
-from registry_sources import CHECKER, DOCS, REGISTRY, GitTree, git, source_pins
+from registry_sources import CHECKER, DOCS, REGISTRY, STANDARD, GitTree, git, git_bytes, source_pins
 from validate_registry import ROOT, rule_catalog, visible_lines
 
 ACTION_PIN_TEMPLATE = r"[\w.-]+/[\w.-]+@{sha}\b"
@@ -83,16 +83,17 @@ def classify_hit(
 def file_identity(root: Path, revision: str, rel_path: str) -> str:
     """Return the Git blob SHA at revision if identical, else working SHA-256."""
     local = root / rel_path
-    digest = hashlib.sha256(local.read_bytes()).hexdigest() if local.is_file() else None
+    content = local.read_bytes() if local.is_file() else None
+    digest = hashlib.sha256(content).hexdigest() if content is not None else None
     try:
         blob_sha = git(root, "rev-parse", "--verify", f"{revision}:{rel_path}").strip()
     except ValueError:
         return f"working sha256:`{digest}`" if digest else "missing"
     try:
-        committed = git(root, "cat-file", "blob", blob_sha).encode("utf-8")
+        committed = git_bytes(root, "cat-file", "blob", blob_sha)
     except ValueError:
         return f"blob {blob_sha}"
-    if local.is_file() and local.read_bytes() == committed:
+    if content == committed:
         return f"blob `{blob_sha}`"
     return f"working sha256:`{digest}` (base blob `{blob_sha}`)"
 
@@ -156,9 +157,11 @@ def run_calibration(
         raise ValueError(f"expected 21 pinned repositories, found {len(active_pins)}")
 
     owner_map = dict(ci_owners or {})
-    if not owner_map and (resolved / REGISTRY).is_file():
-        reg = json.loads((resolved / REGISTRY).read_text(encoding="utf-8"))
-        owner_map = {row["name"]: row.get("ciOwnerTarget") for row in reg.get("modules", [])}
+    if ci_owners is None:
+        docs = (trees or {}).get(DOCS) or GitTree(resolved, active_pins[DOCS], [REGISTRY])
+        if REGISTRY in docs.files:
+            reg = json.loads(docs.read(REGISTRY))
+            owner_map = {row["name"]: row.get("ciOwnerTarget") for row in reg["modules"]}
 
     results: list[RepoCalibration] = []
     for name in sorted(active_pins):
@@ -181,16 +184,32 @@ def run_calibration(
     return active_pins, results
 
 
+def table_row(*cells: object) -> str:
+    """Escape pipes once, including inside code spans, and keep each row on one line."""
+    def escape(value: object) -> str:
+        text = " ".join(str(value).splitlines())
+        return re.sub(r"(?<!\\)((?:\\\\)*)\|", r"\1\\|", text)
+
+    return "| " + " | ".join(map(escape, cells)) + " |"
+
+
 def render_report(
     root: Path,
     pins: dict[str, str],
     results: list[RepoCalibration],
+    *,
+    standard: str | None = None,
 ) -> str:
     """Render the deterministic 21-repository D-PLANNING calibration report."""
     resolved = root.resolve()
     docs_rev = pins[DOCS]
-    standard_path = resolved / "docs/documentation-standard.md"
-    rules_count = len(rule_catalog(standard_path.read_text(encoding="utf-8"))) if standard_path.is_file() else 0
+    if standard is None:
+        standard = (resolved / STANDARD).read_text(encoding="utf-8-sig")
+        standard_identity = file_identity(resolved, docs_rev, STANDARD)
+    else:
+        blob = git(resolved, "rev-parse", "--verify", f"{docs_rev}:{STANDARD}").strip()
+        standard_identity = f"blob `{blob}`"
+    rules_count = len(rule_catalog(standard))
 
     builds_rev = pins.get("Hexalith.Builds", "unknown")
     builds_checker_blob = "unavailable"
@@ -218,7 +237,7 @@ def render_report(
         "| Input | Revision / Identity |",
         "| --- | --- |",
         f"| Docs baseline commit | `{docs_rev}` |",
-        f"| Rule catalog (`docs/documentation-standard.md`, {rules_count} rules) | {file_identity(resolved, docs_rev, 'docs/documentation-standard.md')} |",
+        f"| Rule catalog (`{STANDARD}`, {rules_count} rules) | {standard_identity} |",
         f"| Calibration script (`scripts/calibrate_planning.py`) | {file_identity(resolved, docs_rev, 'scripts/calibrate_planning.py')} |",
         f"| Paired checker (`scripts/docs_paired_check.py`) | {file_identity(resolved, docs_rev, 'scripts/docs_paired_check.py')} |",
         f"| Pinned Builds repository | `{builds_rev}` |",
@@ -230,7 +249,7 @@ def render_report(
         "| --- | --- |",
     ]
     for pattern_name, pattern in PLANNING_PATTERNS:
-        lines.append(f"| `{pattern_name}` | `{pattern.pattern}` |")
+        lines.append(table_row(f"`{pattern_name}`", f"`{pattern.pattern}`"))
 
     lines.extend([
         "",
@@ -246,7 +265,7 @@ def render_report(
         "| --- | ---: |",
     ])
     for pattern_name, _ in PLANNING_PATTERNS:
-        lines.append(f"| `{pattern_name}` | {pattern_totals[pattern_name]} |")
+        lines.append(table_row(f"`{pattern_name}`", pattern_totals[pattern_name]))
 
     lines.extend([
         "",
@@ -257,10 +276,10 @@ def render_report(
     ])
     for item in results:
         counts = Counter(hit.disposition for hit in item.hits)
-        lines.append(
-            f"| {item.repository} | `{item.revision}` | {len(item.checked_pages)} | {len(item.hits)} | "
-            f"{counts['true-positive']} | {counts['false-positive']} | {counts['pinned-sha']} | {item.coverage_note} |"
-        )
+        lines.append(table_row(
+            item.repository, f"`{item.revision}`", len(item.checked_pages), len(item.hits),
+            counts["true-positive"], counts["false-positive"], counts["pinned-sha"], item.coverage_note,
+        ))
 
     lines.extend(["", "## Findings by Repository", ""])
     for item in results:
@@ -275,8 +294,9 @@ def render_report(
             "| --- | ---: | --- | --- | --- |",
         ])
         for hit in item.hits:
-            escaped_match = hit.match.replace("|", "\\|")
-            lines.append(f"| `{hit.file}` | {hit.line} | `{hit.pattern}` | `{escaped_match}` | `{hit.disposition}` |")
+            lines.append(table_row(
+                f"`{hit.file}`", hit.line, f"`{hit.pattern}`", f"`{hit.match}`", f"`{hit.disposition}`",
+            ))
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
@@ -290,7 +310,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         pins, results = run_calibration(args.root)
-        report = render_report(args.root, pins, results)
+        standard = GitTree(args.root, pins[DOCS], [STANDARD]).read(STANDARD)
+        report = render_report(args.root, pins, results, standard=standard)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

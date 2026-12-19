@@ -260,6 +260,21 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(report["pendingInventories"], 1)
             self.assertFalse(report["repositories"][DOCS]["packageExempt"])
 
+    def test_inventory_reset_preview_requires_changed_package_input_and_grants_no_credit(self):
+        registry, ledger = self.catalog_fixture()
+        ledger[DOCS][3:] = ["Pending (0 proposed)", "Pending"]
+        with (patch("validate_registry.ledger_rows", return_value=ledger),
+              patch("validate_registry.preview_inputs") as preview):
+            preview.return_value = [LEDGER, "scripts/docs_paired_check.py"]
+            self.assertIn("Confirmed (0)", validate(registry, ROOT)[0])
+            preview.return_value = [LEDGER, ".github/workflows/documentation.yml"]
+            problems, report = audit(registry, ROOT)
+            self.assertEqual(problems, [])
+            self.assertEqual(report["pendingInventories"], 1)
+            self.assertFalse(report["repositories"][DOCS]["packageExempt"])
+            problems, _ = audit(registry, ROOT, check_catalog=True)
+            self.assertIn("catalog requires owner-confirmed inventories", problems)
+
     def test_only_default_validation_allows_shallow_docs_history_without_credit(self):
         registry, ledger = self.catalog_fixture()
         docs = next(row for row in registry["modules"] if row["name"] == DOCS)

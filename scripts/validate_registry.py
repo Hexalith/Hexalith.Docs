@@ -10,7 +10,7 @@ from inventory import forecast, ledger_rows, valid_ids
 from markdown_utils import visible_lines
 from registry_sources import (
     DOCS, EXTERNAL, LEDGER, MANIFESTS, REGISTRY, RULE, check_docs_review, check_module_review, check_source,
-    docs_inventory_revision, external_revision, preview_inputs, source_pins,
+    docs_inventory_revision, external_revision, package_input, preview_inputs, source_pins,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -190,6 +190,12 @@ def audit(registry, root, check_sources=False, check_catalog=False, include_fore
         inventory_pins[DOCS] = docs_inventory_revision(
             root, docs["packages"], revision, verify_history=verify_history)
         ledger = (root / LEDGER).read_text(encoding="utf-8")
+        reviews = ledger_rows(ledger)
+        # A local ledger reset can accompany package input edits before they reach HEAD.
+        # Withhold all credit until the candidate has its own revision and owner review.
+        if (LEDGER in preview and any(map(package_input, preview))
+                and DOCS in reviews and reviews[DOCS][3].startswith("Pending")):
+            inventory_pins[DOCS] = None
 
         def verify_docs_review(repository, reviewed):
             if repository != DOCS:
@@ -198,7 +204,7 @@ def audit(registry, root, check_sources=False, check_catalog=False, include_fore
                 raise ValueError("Docs review requires unchanged catalog inputs and external pin")
             return check_docs_review(root, reviewed, revision, pins[EXTERNAL], verify_history=verify_history)
 
-        report = forecast(rows, inventory_pins, ledger_rows(ledger), verify_docs_review=verify_docs_review)
+        report = forecast(rows, inventory_pins, reviews, verify_docs_review=verify_docs_review)
         report["docsRevision"] = revision
         report["previewInputs"] = preview
         if check_catalog:
@@ -241,7 +247,7 @@ def main():
     if report["previewInputs"]:
         print(f"Preview against {report['docsRevision']}: {', '.join(report['previewInputs'])}")
     if report["repositories"][DOCS]["sourceRevision"] is None:
-        print(f"{DOCS}: shallow history, inventory approval unverified")
+        print(f"{DOCS}: inventory approval unverified for this checkout")
     pending = report["pendingInventories"]
     noun = "inventory" if pending == 1 else "inventories"
     print(f"Validated {len(data['modules'])} module registry entries, {pending} {noun} pending")

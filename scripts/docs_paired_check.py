@@ -15,7 +15,9 @@ from check_output import append_summary
 from markdown_utils import (
     FencedBlock, INLINE_CODE_RE, PROMPT_PREFIX, VisibleLine, is_prompt, scan_markdown, visible_lines,
 )
-from registry_sources import CI_CONFIG, DOCS, EXTERNAL, REGISTRY, GitTree, cicd_adopted, source_pins
+from registry_sources import (
+    CI_CONFIG, DOCS, EXTERNAL, DocsWorkingTree, GitTree, cicd_adopted, docs_inputs, reject_symlinks, source_pins,
+)
 from validate_registry import ROOT, navigation, relative_file
 
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -141,6 +143,7 @@ class Finding:
     hint: str
     checked_page: bool = True
     match_text: str | None = None
+    category: str | None = None
 
     def to_record(self) -> dict[str, object]:
         return {
@@ -1484,6 +1487,7 @@ def check_vocabulary(
                 rule="D-IDENTITY",
                 level="report",
                 hint="Use 'business module' in public docs or pair 'domain module' with a 'business module' mapping.",
+                category="vocabulary",
                 checked_page=checked_page,
             ))
     return findings
@@ -1526,7 +1530,8 @@ def check_prompts_and_run_it(
     fail_level = "fail" if checked_page else "report"
 
     def add(line: int, rule: str, hint: str, level: str = fail_level) -> None:
-        findings.append(Finding(repo_name, file_path, line, rule, level, hint, checked_page))
+        category = "run-it" if rule == "D-QUICKSTART" else None
+        findings.append(Finding(repo_name, file_path, line, rule, level, hint, checked_page, category=category))
 
     for item in scan_markdown(markdown):
         in_run_it = "run it" in item.sections
@@ -1789,6 +1794,8 @@ def check_fragment(
 def path_exists_in_tree(tree: GitTree, path: str, *, allow_dir: bool) -> bool:
     if not path:
         return allow_dir
+    if isinstance(tree, DocsWorkingTree):
+        reject_symlinks(tree.repo / path)
     if path in tree.files:
         return True
     if allow_dir:
@@ -2031,6 +2038,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT, help="Docs repository root")
     parser.add_argument("--registry", type=Path, default=None, help="alternate module registry path")
+    parser.add_argument("--committed", action="store_true", help="read Docs from HEAD instead of the working tree")
     parser.add_argument("--repo", action="append", dest="repos", help="check only the named repository (repeatable)")
     parser.add_argument("--mode", choices=VALID_MODES, default="warn", help="enforcement mode")
     parser.add_argument("--org-repo-sha", help="pinned 40-char commit SHA for Hexalith/.github")
@@ -2038,9 +2046,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary", type=Path, help="append Markdown summary to this file")
     args = parser.parse_args(argv)
 
-    registry_path = args.registry or (args.root / REGISTRY)
     try:
-        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        pins = source_pins(args.root)
+        registry, docs = docs_inputs(args.root, pins, args.registry, committed=args.committed)
         findings, suppressed, repo_modes = run_paired_check(
             args.root,
             registry,
@@ -2048,6 +2056,8 @@ def main(argv: list[str] | None = None) -> int:
             mode=args.mode,
             org_repo_sha=args.org_repo_sha,
             org_repo_path=args.org_repo_path,
+            pins=pins,
+            trees={DOCS: docs},
         )
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)

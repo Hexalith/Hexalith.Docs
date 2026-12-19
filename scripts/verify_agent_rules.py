@@ -3,26 +3,29 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import html
 import json
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 
+from check_output import append_summary
 from docs_paired_check import (
+    REF_DEF_RE,
     Finding,
     TreeResolver,
     VALID_MODES,
     extract_badges,
+    extract_links,
     has_admitted_sonar_workflow,
     load_repo_config,
-    open_tree,
-    repo_path,
+    parse_hexalith_file_url,
+    resolve_relative_path,
     run_paired_check,
     should_fail,
 )
-from registry_sources import DOCS, REGISTRY, RULE, GitTree, source_pins
-from validate_registry import ROOT, rule_catalog, visible_lines
+from registry_sources import DOCS, RULE, STANDARD, GitTree, docs_inputs, source_pins
+from validate_registry import ROOT, navigation, rule_catalog
 
 ENTRY_POINTS: tuple[str, ...] = (
     "AGENTS.md",
@@ -83,7 +86,12 @@ def extract_marker_blocks(
     open_line = 0
     current_block: list[str] = []
 
+    splice = False
     for lineno, line in lines:
+        if splice:
+            splice = False
+            if not line.strip() and kept and not kept[-1][1].strip():
+                continue
         stripped = line.strip()
         if begin_re.fullmatch(stripped):
             if in_block:
@@ -120,6 +128,7 @@ def extract_marker_blocks(
                 in_block = False
                 open_line = 0
                 current_block = []
+                splice = True
             continue
 
         if in_block:
@@ -216,14 +225,14 @@ def load_canonical_baseline(ai_tree: GitTree) -> tuple[str | None, list[Finding]
     if "AGENTS.md" not in ai_tree.files:
         return None, []
     raw = normalize_text(ai_tree.read("AGENTS.md"))
-    stripped_cicd, _cicd_blocks, _cicd_lines, _cicd_errors, remaining_lines = extract_marker_blocks(
+    stripped_cicd, _cicd_blocks, _cicd_lines, cicd_errors, remaining_lines = extract_marker_blocks(
         raw, CICD_BEGIN_RE, CICD_END_RE, "hexalith-cicd", AI_TOOLS_REPO, "AGENTS.md"
     )
-    stripped_both, bmad_blocks, bmad_lines, _bmad_errors, _kept_lines = extract_marker_blocks(
+    stripped_both, bmad_blocks, bmad_lines, bmad_errors, _kept_lines = extract_marker_blocks(
         stripped_cicd, BMAD_BEGIN_RE, BMAD_END_RE, "bmad:context", AI_TOOLS_REPO, "AGENTS.md",
         numbered_lines=remaining_lines,
     )
-    findings: list[Finding] = []
+    findings = cicd_errors + bmad_errors
     if bmad_blocks:
         findings.append(Finding(
             repository=AI_TOOLS_REPO,
@@ -234,7 +243,37 @@ def load_canonical_baseline(ai_tree: GitTree) -> tuple[str | None, list[Finding]
             hint="Keep bmad:context blocks out of the canonical Hexalith.AI.Tools entry-point baseline.",
             checked_page=True,
         ))
-    return stripped_both, findings
+    # Do not compare other repositories with a truncated canonical baseline.
+    return (None if cicd_errors or bmad_errors else stripped_both), findings
+
+
+def rules_reachable(text: str, doc_file: str) -> bool:
+    """Require a visible link, including a used Markdown reference, to this rules file."""
+    visible = navigation(text).splitlines()
+    references = set()
+    for line in visible:
+        if not REF_DEF_RE.match(line):
+            for match in re.finditer(r"(?<![!\\\]])\[([^\[\]]+)\](?:\[([^\[\]]*)\])?(?![\[(])", line):
+                references.add(" ".join((match[2] or match[1]).casefold().split()))
+    for lineno, url, image in extract_links("\n".join(visible)):
+        definition = REF_DEF_RE.match(visible[lineno - 1])
+        if image:
+            continue
+        if definition:
+            label = " ".join(definition[1].casefold().split())
+            if label not in references:
+                continue
+            references.remove(label)
+        parsed = urlsplit(url)
+        if not parsed.scheme and not parsed.netloc:
+            if resolve_relative_path(LLM_INSTRUCTIONS_FILE, parsed.path) == doc_file:
+                return True
+        elif target := parse_hexalith_file_url(url):
+            repo, kind, ref, path, _ = target
+            if (repo.casefold() == AI_TOOLS_REPO.casefold() and kind in ("blob", "raw")
+                    and ref == "main" and path == doc_file):
+                return True
+    return False
 
 
 def check_ai_tools_doc_rules(ai_tree: GitTree, catalog_rules: set[str]) -> tuple[list[Finding], dict[str, object]]:
@@ -320,9 +359,7 @@ def check_ai_tools_doc_rules(ai_tree: GitTree, catalog_rules: set[str]) -> tuple
     info["docRulesFile"] = doc_file
     info["docRulesLines"] = len(doc_lines)
 
-    # Reachability from visible Markdown in hexalith-llm-instructions.md (accepting optional #fragment).
-    visible_llm = "\n".join(visible_lines(llm_text))
-    reachable = bool(re.search(rf"\((?:\./)?{re.escape(doc_file)}(?:#[^)\s]+)?\)", visible_llm))
+    reachable = rules_reachable(llm_text, doc_file)
     info["reachable"] = reachable
     if not reachable:
         findings.append(Finding(
@@ -406,6 +443,8 @@ def check_repo_entry_points(
     repo_name: str,
     tree: GitTree,
     canonical_baseline: str | None,
+    *,
+    invalid_canonical: bool = False,
 ) -> tuple[list[Finding], dict[str, object]]:
     """Audit 3-way entry-point parity, marker blocks, canonical alignment, and quickstart exception."""
     findings: list[Finding] = []
@@ -541,7 +580,7 @@ def check_repo_entry_points(
 
     # Canonical AI.Tools baseline match.
     if canonical_baseline is None:
-        if repo_name != AI_TOOLS_REPO:
+        if repo_name != AI_TOOLS_REPO and not invalid_canonical:
             findings.append(Finding(
                 repository=repo_name,
                 file=ref_file,
@@ -608,10 +647,10 @@ def run_agent_rules_check(
     rules = (
         catalog_rules
         if catalog_rules is not None
-        else rule_catalog((root / "docs/documentation-standard.md").read_text(encoding="utf-8"))
+        else rule_catalog((root / STANDARD).read_text(encoding="utf-8"))
     )
     rows_by_name = {str(row["name"]): row for row in registry["modules"]}
-    selected = repos if repos else sorted(rows_by_name)
+    selected = list(dict.fromkeys(repos)) if repos else sorted(rows_by_name)
     unknown = [name for name in selected if name not in rows_by_name]
     if unknown:
         raise ValueError(f"unknown repository in registry: {', '.join(unknown)}")
@@ -619,12 +658,7 @@ def run_agent_rules_check(
     resolver = TreeResolver(root, active_pins, trees=trees)
 
     # Load canonical AI.Tools baseline if available locally.
-    ai_tree: GitTree | None = trees.get(AI_TOOLS_REPO) if trees else None
-    if ai_tree is None and AI_TOOLS_REPO in active_pins:
-        try:
-            ai_tree = open_tree(repo_path(root, AI_TOOLS_REPO), active_pins[AI_TOOLS_REPO])
-        except (OSError, ValueError):
-            ai_tree = None
+    _, ai_tree, _ = resolver.get_tree(AI_TOOLS_REPO)
 
     canonical_baseline: str | None = None
     canonical_findings: list[Finding] = []
@@ -639,37 +673,30 @@ def run_agent_rules_check(
     repo_summaries: dict[str, dict[str, object]] = {}
 
     for name in selected:
-        provided_tree = trees.get(name) if trees else None
-        if provided_tree is None:
-            _, tree, error_hint = resolver.get_tree(name)
-            if tree is None:
-                raise ValueError(f"{name}: {error_hint or 'missing pinned repository'}")
-        else:
-            tree = provided_tree
+        _, tree, error_hint = resolver.get_tree(name)
+        if tree is None:
+            raise ValueError(f"{name}: {error_hint or 'missing pinned repository'}")
 
         cfg = load_repo_config(tree, name, ci_owner_target=rows_by_name[name].get("ciOwnerTarget"))
         repo_modes[name] = cfg.mode
 
+        repo_findings, summary = check_repo_entry_points(
+            name, tree, canonical_baseline, invalid_canonical=bool(canonical_findings)
+        )
         if name == AI_TOOLS_REPO:
-            all_findings.extend(canonical_findings)
-            all_findings.extend(ai_doc_findings)
-
-        repo_findings, summary = check_repo_entry_points(name, tree, canonical_baseline)
+            # The canonical loader and parity check both parse AGENTS.md.
+            repo_findings = list(dict.fromkeys([*canonical_findings, *ai_doc_findings, *repo_findings]))
         all_findings.extend(repo_findings)
-        summary["findingsCount"] = len(repo_findings) + (
-            len(canonical_findings) + len(ai_doc_findings) if name == AI_TOOLS_REPO else 0
-        )
-        summary["failCount"] = sum(1 for f in repo_findings if f.level == "fail") + (
-            sum(1 for f in (*canonical_findings, *ai_doc_findings) if f.level == "fail")
-            if name == AI_TOOLS_REPO
-            else 0
-        )
-        summary["reportCount"] = sum(1 for f in repo_findings if f.level == "report") + (
-            sum(1 for f in (*canonical_findings, *ai_doc_findings) if f.level == "report")
-            if name == AI_TOOLS_REPO
-            else 0
-        )
+        summary["findingsCount"] = len(repo_findings)
+        summary["failCount"] = sum(f.level == "fail" for f in repo_findings)
+        summary["reportCount"] = sum(f.level == "report" for f in repo_findings)
         repo_summaries[name] = summary
+
+    if canonical_findings and ai_tree is not None and AI_TOOLS_REPO not in selected:
+        all_findings.extend(canonical_findings)
+        repo_modes[AI_TOOLS_REPO] = load_repo_config(
+            ai_tree, AI_TOOLS_REPO, ci_owner_target=rows_by_name.get(AI_TOOLS_REPO, {}).get("ciOwnerTarget")
+        ).mode
 
     return all_findings, repo_modes, repo_summaries, ai_doc_info
 
@@ -680,10 +707,11 @@ def generate_audit_report(
     *,
     pins: dict[str, str] | None = None,
     trees: dict[str, GitTree] | None = None,
+    catalog_rules: set[str] | None = None,
 ) -> str:
     """Generate a combined 21-repository Markdown baseline audit for signals and agent rules."""
     active_pins = pins if pins is not None else source_pins(root)
-    rules = rule_catalog((root / "docs/documentation-standard.md").read_text(encoding="utf-8"))
+    rules = catalog_rules if catalog_rules is not None else rule_catalog((root / STANDARD).read_text(encoding="utf-8"))
     agent_findings, _agent_modes, repo_summaries, ai_doc_info = run_agent_rules_check(
         root, registry, pins=active_pins, trees=trees, catalog_rules=rules
     )
@@ -701,9 +729,9 @@ def generate_audit_report(
     for f in paired_findings:
         if f.rule == "D-BADGE":
             badge_by_repo[f.repository] += 1
-        elif f.rule == "D-IDENTITY" and "business module" in f.hint:
+        elif f.category == "vocabulary":
             vocab_by_repo[f.repository] += 1
-        elif f.rule == "D-PROMPT" or (f.rule == "D-QUICKSTART" and "aspire run" in f.hint):
+        elif f.rule == "D-PROMPT" or f.category == "run-it":
             prompt_by_repo[f.repository] += 1
 
     agent_fail_total = sum(1 for f in agent_findings if f.level == "fail")
@@ -843,35 +871,33 @@ def format_summary_line(findings: list[Finding], mode: str) -> str:
 
 
 def write_summary(summary_path: Path, findings: list[Finding], mode: str) -> None:
-    records = [json.dumps(f.to_record(), ensure_ascii=True) for f in findings]
-    headline = format_summary_line(findings, mode)
-    with summary_path.open("a", encoding="utf-8") as stream:
-        print(f"### {headline}\n", file=stream)
-        if records:
-            print("<pre>" + html.escape("\n".join(records)) + "</pre>", file=stream)
+    append_summary(summary_path, format_summary_line(findings, mode), (f.to_record() for f in findings))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT, help="Docs repository root")
     parser.add_argument("--registry", type=Path, default=None, help="alternate module registry path")
+    parser.add_argument("--committed", action="store_true", help="read Docs from HEAD instead of the working tree")
     parser.add_argument("--repo", action="append", dest="repos", help="check only the named repository (repeatable)")
     parser.add_argument("--mode", choices=VALID_MODES, default="warn", help="enforcement mode")
     parser.add_argument("--summary", type=Path, help="append Markdown summary to this file")
     parser.add_argument("--audit-report", type=Path, help="write a 21-repository Markdown audit report to this file")
     args = parser.parse_args(argv)
 
-    registry_path = args.registry or (args.root / REGISTRY)
     try:
-        registry = json.loads(registry_path.read_text(encoding="utf-8"))
+        pins = source_pins(args.root)
+        registry, docs = docs_inputs(args.root, pins, args.registry, committed=args.committed or bool(args.audit_report))
+        rules = rule_catalog(docs.read(STANDARD))
+        trees = {DOCS: docs}
         if args.audit_report is not None:
-            report_md = generate_audit_report(args.root, registry)
+            report_md = generate_audit_report(args.root, registry, pins=pins, trees=trees, catalog_rules=rules)
             args.audit_report.parent.mkdir(parents=True, exist_ok=True)
             args.audit_report.write_text(report_md, encoding="utf-8", newline="\n")
         findings, repo_modes, _summaries, _ai_info = run_agent_rules_check(
             args.root,
             registry,
-            repos=args.repos,
+            repos=args.repos, pins=pins, trees=trees, catalog_rules=rules,
         )
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
