@@ -320,6 +320,23 @@ PR #2 merged at `eb79ae9e6e65811f2d86b3ed0e6eedf649c79250` with both hosted Docs
 
 **Preserved PRD owner reconciliations (open):** FR-41 (Python stdlib checker without `markdownlint-cli2` and registry checks owned by Docs CI), FR-45 (checkout-only per-commit module checks paired with offline pinned Docs cross-repo checks plus migration/weekly live-link checks versus literal every-run internal links), and FR-46 (managed suppressions in CiCd setup `hexalith-ci.json` and caller suppressions in `.github/hexalith-docs.json`) remain open pending PRD owner ratification.
 
+### Package sample and republish verification on 19 December 2026
+
+Docs delivered its slice of package-sample and republishing verification (Story 2.2) while preserving honest launch status at **0 of 103 packages verified** and **0 of 21 repositories accepted**:
+
+- Generalized `scripts/verify_published_readmes.py` from the two pilots to all 16 confirmed publishers (103 package IDs, 19 `projectReadmes`, rejecting pending inventories and non-publishers). Defaults to offline Git revision reads at each publisher's `ownerConfirmation.sourceRevision`, supports `--revision <tag-or-sha>` for release tags, `--working-tree` opt-in, offline `--local-feed <dir>` `.nupkg` verification without network access, structured `--json` per-ID evidence and candidate ledger receipts with an explicit NFR-2 rendered-page inspection reminder, and advisory route notes for `Hexalith.Builds` (Story 3.5) and `Hexalith.McpCli` (Story 3.14 hold).
+- Added `scripts/verify_readme_samples.py` implementing AD-9 sample-fence validation (`"Use the package"`, `## Usage`, `--section`, consecutive `csharp` blocks followed directly by one non-prompt `text` block), shared `.nupkg` nuspec README verification, and isolated temporary-feed `dotnet` pack/restore/build/run (`<clear />` `NuGet.Config`, private `--packages` cache, SDK-major TFM from `global.json`, and line-by-line stdout comparison).
+- Registered both `scripts/verify_published_readmes.py` and `scripts/verify_readme_samples.py` in `scripts/registry_sources.py` (`DOCS_CHECKERS`, `CATALOG`) for NFR-5 16-rule catalog parity, added offline `unittest` suites, and updated `docs/development.md`.
+
+| Cross-repository handoff / open gate | Owner | Remaining deliverable |
+| --- | --- | --- |
+| Stage-3 README-sample CI step and `docs(readme)` release selector | `Hexalith.Builds` | Add the native AD-9 README-sample step to reusable `ci.yml` stage 3 (gated by `readmeSamples`) and ship the AD-11 `docs(readme)` patch release selector. |
+| `readmeSamples` knob rendering, commit-lint rule and Builds delivery | `Hexalith.CiCd` | Render `readmeSamples` explicitly in `hexalith-ci.json`, amend commit lint to ban planning IDs in commit subjects/scopes (AD-11), and deliver the updated Builds release tag to the 17 managed modules. |
+| Pilot hook cleanup and owner release commit approval | `Hexalith.Commons`, `Hexalith.PolymorphicSerializations` | Retain pilot hook sample scripts until the AD-9 Builds release ships, then remove hook sample steps; obtain owner approval for the single `docs(readme)` release commit after candidate review. |
+| Qualifying Builds release and HTTPS receipt (Story 3.5) | `Hexalith.Builds` | Include migrated READMEs for `Hexalith.Builds.Evidence.Cli` and `Hexalith.Builds.Module.Cli` in the next qualifying Builds release and verify the HTTPS publication receipt separately. |
+| Paired Platform / McpCli publisher hold (Story 3.14) | `Hexalith.Platform`, `Hexalith.McpCli` | Reconcile the current paired McpCli publisher workflow with Platform AD-11 and identify one authorized publisher and one release receipt per stable ID before authorizing a docs-triggered McpCli republish. |
+| Live republish verification and rendered gallery review (NFR-2) | Release owners / maintainers | After each actual republish, run `verify_published_readmes.py --module <name> --revision <tag> --version <ver>`, visually inspect rendered GitHub and NuGet.org package pages and links for every package ID, and only then record verified credit in the ledger table. |
+
 ### Launch checkpoints
 
 - **15 December 2026 · Try it qualification missing.** No passing agent set was recorded by the checkpoint. The [17 December preflight](#platform-clean-environment-preflight-on-17-december-2026) stopped before a first call. The candidate lacks a dev container, the local EventStore binding is unresolved and McpCli exposes no Projects create operation. [PRD §8.4](prd-docs-2026-11-09/prd-docs-2026-11-09.md#84-rollout-sequence-and-decision-points) calls for the January 2027 fallback. The launch maintainer's decision remains unrecorded.
