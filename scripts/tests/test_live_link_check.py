@@ -14,6 +14,7 @@ from live_link_check import (
     format_markdown_report,
     parse_lychee_json,
     run_lychee,
+    update_pinned_issue,
 )
 from registry_sources import GitTree
 from validate_registry import ROOT
@@ -178,6 +179,51 @@ class LiveLinkCheckTests(unittest.TestCase):
         self.assertEqual(len(broken), 1)
         self.assertEqual(broken[0].url, "https://docs.dapr.io/")
         self.assertEqual([s.repository for s in broken[0].sources], ["Hexalith.Alpha", "Hexalith.Beta"])
+
+    def test_update_pinned_issue_paginates_to_find_older_issue(self):
+        title = "Weekly documentation live-link report"
+        requests_seen: list[tuple[str, str]] = []
+
+        class FakeResponse:
+            def __init__(self, body: object, link: str | None = None):
+                self._payload = json.dumps(body).encode("utf-8")
+                self.headers = {"Link": link} if link else {}
+
+            def read(self) -> bytes:
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        page1_url = "https://api.github.com/repos/Hexalith/Hexalith.Docs/issues?state=open&per_page=100"
+        page2_url = "https://api.github.com/repos/Hexalith/Hexalith.Docs/issues?state=open&per_page=100&page=2"
+        patch_url = "https://api.github.com/repos/Hexalith/Hexalith.Docs/issues/42"
+
+        def fake_urlopen(req, **_kwargs):
+            method = req.get_method()
+            requests_seen.append((method, req.full_url))
+            if req.full_url == page1_url:
+                return FakeResponse(
+                    [{"number": 101, "title": title, "pull_request": {}}],
+                    link=f'<{page2_url}>; rel="next", <{page2_url}>; rel="last"',
+                )
+            if req.full_url == page2_url:
+                return FakeResponse([{"number": 42, "title": title}])
+            if req.full_url == patch_url and method == "PATCH":
+                return FakeResponse({"html_url": "https://github.com/Hexalith/Hexalith.Docs/issues/42"})
+            raise AssertionError(f"Unexpected request: {method} {req.full_url}")
+
+        with patch("live_link_check.urlopen", side_effect=fake_urlopen):
+            issue_url = update_pinned_issue("Hexalith/Hexalith.Docs", title, "Body", token="tok")
+
+        self.assertEqual(issue_url, "https://github.com/Hexalith/Hexalith.Docs/issues/42")
+        self.assertEqual(
+            requests_seen,
+            [("GET", page1_url), ("GET", page2_url), ("PATCH", patch_url)],
+        )
 
 
 if __name__ == "__main__":

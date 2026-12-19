@@ -29,6 +29,7 @@ DEFAULT_ISSUE_TITLE = "Weekly documentation live-link report"
 EXPECTED_LYCHEE_VERSION = "0.24.2"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "example.com", "example.org", "example.net"}
 PLACEHOLDER_RE = re.compile(r"[<>{}]")
+NEXT_LINK_RE = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
 @dataclass(frozen=True)
@@ -351,14 +352,25 @@ def update_pinned_issue(
         "User-Agent": "Hexalith-Docs-Live-Link-Check",
     }
     query = urlencode({"state": "open", "per_page": 100})
-    list_url = f"https://api.github.com/repos/{target_repo}/issues?{query}"
-    with urlopen(Request(list_url, headers=headers), timeout=timeout) as response:
-        issues = json.loads(response.read().decode("utf-8"))
-
-    existing = next(
-        (issue for issue in issues if isinstance(issue, dict) and issue.get("title") == title and "pull_request" not in issue),
-        None,
-    )
+    next_url: str | None = f"https://api.github.com/repos/{target_repo}/issues?{query}"
+    existing = None
+    while next_url is not None:
+        with urlopen(Request(next_url, headers=headers), timeout=timeout) as response:
+            issues = json.loads(response.read().decode("utf-8"))
+            link_header = response.headers.get("Link") if response.headers else None
+        if not isinstance(issues, list) or not issues:
+            break
+        existing = next(
+            (
+                issue for issue in issues
+                if isinstance(issue, dict) and issue.get("title") == title and "pull_request" not in issue
+            ),
+            None,
+        )
+        if existing is not None:
+            break
+        next_match = NEXT_LINK_RE.search(link_header or "")
+        next_url = next_match.group(1) if next_match else None
     payload = json.dumps({"title": title, "body": body}).encode("utf-8")
     if existing is not None:
         number = existing["number"]
