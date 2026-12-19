@@ -12,13 +12,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from docs_paired_check import (
     Finding,
     TreeResolver,
+    check_prompts_and_run_it,
+    check_vocabulary,
+    extract_badges,
     extract_links,
+    has_admitted_sonar_workflow,
     heading_slugs,
     load_repo_config,
     main,
     run_paired_check,
     should_fail,
     slugify_heading,
+    workflow_runs_on_default_branch_push,
 )
 from registry_sources import DOCS, GitTree
 from validate_registry import ROOT
@@ -487,6 +492,375 @@ class DocsPairedCheckTests(unittest.TestCase):
             ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: nested_tree}
         )
         self.assertEqual([f.rule for f in findings], ["D-BADGE"])
+
+    def test_r6_badge_limit_disallowed_types_html_badges_and_diagram_exclusion(self):
+        repo = "Hexalith.Sample"
+        registry = {
+            "schemaVersion": 1,
+            "modules": [make_row(repo, package_ids=["Hexalith.Sample"], workflow="ci.yml", sonar_key=f"Hexalith_{repo}")],
+        }
+        sonar_ci = (
+            "name: CI\n"
+            "on:\n"
+            "  push:\n"
+            "    branches: [main]\n"
+            "jobs:\n"
+            "  build:\n"
+            "    steps:\n"
+            "      - uses: SonarSource/sonarcloud-github-action@v3\n"
+        )
+        # Exactly 5 valid badges + 2 non-badge diagram images -> 0 findings!
+        five_valid_tree = make_tree({
+            "LICENSE": "MIT\n",
+            ".github/workflows/ci.yml": sonar_ci,
+            "docs/assets/demo.gif": "gif",
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "![Demo](docs/assets/demo.gif)\n"
+                "![Architecture](https://raw.githubusercontent.com/Hexalith/Hexalith.Sample/main/docs/assets/demo.gif)\n"
+                "[![CI](https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg?branch=main)]"
+                "(https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml)\n"
+                "[![License](https://img.shields.io/github/license/Hexalith/Hexalith.Sample)]"
+                "(https://github.com/Hexalith/Hexalith.Sample/blob/main/LICENSE)\n"
+                "[![NuGet](https://img.shields.io/nuget/v/Hexalith.Sample.svg)]"
+                "(https://www.nuget.org/packages/Hexalith.Sample)\n"
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project=Hexalith_{repo}&metric=alert_status)]"
+                f"(https://sonarcloud.io/summary/new_code?id=Hexalith_{repo})\n"
+                f'<a href="https://sonarcloud.io/summary/new_code?id=Hexalith_{repo}">'
+                f'<img src="https://sonarcloud.io/api/project_badges/measure?project=Hexalith_{repo}&metric=coverage" alt="Coverage"></a>\n\n'
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "Uses `Hexalith.Sample`.\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: five_valid_tree}
+        )
+        self.assertEqual(findings, [])
+
+        # 6+ badges and disallowed badge hosts/types (Coverity, Codacy, Discord, stars, tag).
+        over_and_disallowed_tree = make_tree({
+            "LICENSE": "MIT\n",
+            ".github/workflows/ci.yml": sonar_ci,
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "![Coverity](https://scan.coverity.com/projects/1/badge.svg)\n"
+                "![Codacy](https://app.codacy.com/project/badge/Grade/abc)\n"
+                "![Discord](https://img.shields.io/discord/12345)\n"
+                "![Stars](https://img.shields.io/github/stars/Hexalith/Hexalith.Sample)\n"
+                "![Tag](https://img.shields.io/github/v/tag/Hexalith/Hexalith.Sample)\n"
+                '<img src="https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg" alt="CI">\n\n'
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "Uses `Hexalith.Sample`.\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: over_and_disallowed_tree}
+        )
+        badge_findings = [f for f in findings if f.rule == "D-BADGE"]
+        # 5 disallowed badges + 1 over-limit on badge #6 = 6 D-BADGE fail findings.
+        self.assertEqual(len(badge_findings), 6)
+        self.assertTrue(all(f.level == "fail" for f in badge_findings))
+        self.assertTrue(any("at most five" in f.hint for f in badge_findings))
+
+    def test_r7_workflow_triggers_shields_ci_nuget_and_license_traceability(self):
+        # Unit-test YAML default-branch push detector directly.
+        self.assertTrue(workflow_runs_on_default_branch_push("on: push\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on: [push, pull_request]\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on:\n  push:\n    branches: [main]\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on:\n  push:\n    branches:\n      - main\n      - next\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on:\n  push:\n    branches-ignore: [develop]\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n  pull_request:\n    branches: [main]\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n  push:\n    branches: [develop]\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n  push:\n    branches-ignore: [main]\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n  push:\n    tags: ['v*']\n"))
+
+        repo = "Hexalith.Sample"
+        # CiCd-managed repo: shields.io workflow badge passes for ci.yml on main push; fails for non-ci.yml or PR-only.
+        registry = {
+            "schemaVersion": 1,
+            "modules": [make_row(repo, package_ids=["Hexalith.Sample"], workflow="ci.yml", ci_owner_target="CiCd")],
+        }
+        good_tree = make_tree({
+            "LICENSE": "MIT\n",
+            ".github/workflows/ci.yml": "name: CI\non:\n  push:\n    branches: [main]\n",
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "[![CI](https://img.shields.io/github/actions/workflow/status/Hexalith/Hexalith.Sample/ci.yml?branch=main)]"
+                "(https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml)\n"
+                "[![NuGet](https://img.shields.io/nuget/v/Hexalith.Sample)]"
+                "(https://www.nuget.org/packages/Hexalith.Sample)\n"
+                "[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "Uses `Hexalith.Sample`.\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: good_tree}
+        )
+        self.assertEqual(findings, [])
+
+        # Failing cases: PR-only workflow, vpre NuGet, mismatched NuGet link, wrong-repo license link.
+        bad_tree = make_tree({
+            "LICENSE": "MIT\n",
+            ".github/workflows/ci.yml": "name: CI\non:\n  pull_request:\n    branches: [main]\n",
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "![CI](https://img.shields.io/github/actions/workflow/status/Hexalith/Hexalith.Sample/ci.yml?branch=main)\n"
+                "![Pre](https://img.shields.io/nuget/vpre/Hexalith.Sample)\n"
+                "[![WrongLink](https://img.shields.io/nuget/v/Hexalith.Sample)](https://www.nuget.org/packages/Other.Pkg)\n"
+                "[![BadLic](https://img.shields.io/github/license/Hexalith/Hexalith.Sample)]"
+                "(https://github.com/Hexalith/OtherRepo/blob/main/LICENSE)\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "Uses `Hexalith.Sample`.\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: bad_tree}
+        )
+        badge_findings = [f for f in findings if f.rule == "D-BADGE"]
+        self.assertEqual(len(badge_findings), 4)
+        hints = " ".join(f.hint for f in badge_findings)
+        self.assertIn("default-branch push", hints)
+        self.assertIn("stable NuGet", hints)
+        self.assertIn("matching package page", hints)
+        self.assertIn("configured license file", hints)
+
+    def test_r8_sonar_requires_allowed_metric_matching_key_and_admitted_workflow(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=sonar_key)]}
+
+        # Legacy sonarKey is set, metric is alert_status, but NO workflow runs Sonar (commented out doesn't count!).
+        no_sonar_wf_tree = make_tree({
+            ".github/workflows/ci.yml": "name: CI\non:\n  push:\n    branches: [main]\n# uses: sonarsource/sonarcloud-github-action\n",
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                f"![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)\n"
+                f"![Sec](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=security_rating)\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n"
+            ),
+        })
+        self.assertFalse(has_admitted_sonar_workflow(no_sonar_wf_tree))
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: no_sonar_wf_tree}
+        )
+        badge_findings = [f for f in findings if f.rule == "D-BADGE"]
+        self.assertEqual(len(badge_findings), 2)
+        hints = " ".join(f.hint for f in badge_findings)
+        self.assertIn("admitted SonarQube Cloud analysis", hints)
+        self.assertIn("alert_status", hints)
+
+        # With admitted sonar-scanner workflow, alert_status and coverage pass!
+        admitted_tree = make_tree({
+            ".github/workflows/ci.yml": "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  s:\n    steps:\n      - run: dotnet sonarscanner begin\n",
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                f"![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)\n"
+                f"![Cov](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=coverage)\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n"
+            ),
+        })
+        self.assertTrue(has_admitted_sonar_workflow(admitted_tree))
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: admitted_tree}
+        )
+        self.assertEqual(findings, [])
+
+    def test_r18_domain_module_vocabulary_mapping_and_report_level(self):
+        # Unmapped 'domain module' -> D-IDENTITY report.
+        unmapped = "# Module\n\nThis domain module handles orders.\n"
+        findings = check_vocabulary("Hexalith.Sample", "README.md", unmapped, checked_page=True)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].rule, "D-IDENTITY")
+        self.assertEqual(findings[0].level, "report")
+        self.assertFalse(should_fail(findings, "fail"))
+
+        # Paired with 'business module' mapping -> 0 findings!
+        mapped = (
+            "# Overview\n\n"
+            "Public documentation uses 'business module' for what internal guides call a 'domain module'.\n"
+        )
+        self.assertEqual(check_vocabulary("Hexalith.Docs", "docs/overview.md", mapped, checked_page=True), [])
+
+    def test_r19_nfr9_quickstart_prompts_and_run_it_rules(self):
+        # Valid prompt (<=10 lines, prefix, confinement cue, safe secret cue) -> 0 findings.
+        valid_md = (
+            "# Sample\n\n"
+            "## Quickstart\n\n"
+            "### Run it\n\n"
+            "```sh\n"
+            "dotnet tool run hexalith-module -- run --manifest module/hexalith.module-manifest.v2.json\n"
+            "```\n\n"
+            "```text\n"
+            "You are running a Hexalith quickstart.\n"
+            "Keep changes inside the container.\n"
+            "Wait for me to enter credentials in a hidden prompt and never print them.\n"
+            "Run dotnet tool run hexalith-module -- run --manifest module/hexalith.module-manifest.v2.json.\n"
+            "Report whether it matched or stop at the first failed step.\n"
+            "```\n"
+        )
+        self.assertEqual(check_prompts_and_run_it("Hexalith.Tenants", "README.md", valid_md, checked_page=True), [])
+
+        # Platform is allowed to run aspire run.
+        platform_md = (
+            "# Platform\n\n"
+            "## Quickstart\n\n"
+            "### Run it\n\n"
+            "```text\n"
+            "You are running a Hexalith quickstart.\n"
+            "Open the dev container and keep changes inside it.\n"
+            "Run aspire run from the AppHost directory.\n"
+            "```\n"
+        )
+        self.assertEqual(check_prompts_and_run_it("Hexalith.Platform", "README.md", platform_md, checked_page=True), [])
+
+        # Non-Platform violations: >10 lines, missing prefix, aspire run, missing confinement, unsafe secret handling.
+        bad_md = (
+            "# Module\n\n"
+            "## Quickstart\n\n"
+            "### Run it\n\n"
+            "Paste this prompt into your agent:\n\n"
+            "```text\n"
+            "Please set up the module for me.\n"
+            "Run aspire run locally.\n"
+            "Ask for the API key in chat.\n"
+            "Line 4\n"
+            "Line 5\n"
+            "Line 6\n"
+            "Line 7\n"
+            "Line 8\n"
+            "Line 9\n"
+            "Line 10\n"
+            "Line 11\n"
+            "```\n"
+        )
+        findings = check_prompts_and_run_it("Hexalith.Tenants", "README.md", bad_md, checked_page=True)
+        rules_levels = {(f.rule, f.level) for f in findings}
+        self.assertIn(("D-QUICKSTART", "fail"), rules_levels)
+        self.assertIn(("D-PROMPT", "fail"), rules_levels)
+        self.assertIn(("D-PROMPT", "report"), rules_levels)
+        hints = " ".join(f.hint for f in findings)
+        self.assertIn("You are running a Hexalith quickstart.", hints)
+        self.assertIn("at most 10 lines", hints)
+        self.assertIn("aspire run", hints)
+        self.assertIn("confinement", hints)
+        self.assertIn("hidden prompt", hints)
+
+    def test_prompt_prose_resets_across_fences_and_negated_secret_instructions_pass(self):
+        # Prose mentioning 'prompt' before a csharp fence must not leak onto the following output text fence.
+        md = (
+            "# Sample\n\n"
+            "## Quickstart\n\n"
+            "### Use the package\n\n"
+            "Run the sample below (or use the prompt after the expected output):\n\n"
+            "```csharp\n"
+            "Console.WriteLine(\"Hello\");\n"
+            "```\n\n"
+            "```text\n"
+            "Hello\n"
+            "```\n\n"
+            "```text\n"
+            "You are running a Hexalith quickstart.\n"
+            "Keep changes inside the container.\n"
+            "Do not paste secrets into chat. Never enter credentials in chat.\n"
+            "Use a hidden prompt or .env.local file instead.\n"
+            "```\n"
+        )
+        self.assertEqual(check_prompts_and_run_it("Hexalith.Sample", "README.md", md, checked_page=True), [])
+
+    def test_yaml_zero_offset_sequences_and_inline_flow_push_mappings(self):
+        self.assertTrue(workflow_runs_on_default_branch_push("on:\n- push\n- pull_request\njobs:\n  build:\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n- pull_request\njobs:\n  build:\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on:\n  push:\n    branches:\n    - main\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on:\n  push:\n    branches:\n    - develop\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on: { push: { branches: [develop] } }\n"))
+        self.assertTrue(workflow_runs_on_default_branch_push("on: { push: { branches: [main] } }\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on: { push: { branches-ignore: [main] } }\n"))
+        self.assertFalse(workflow_runs_on_default_branch_push("on: { push: { tags: ['v*'] } }\n"))
+
+    def test_html_entity_unescaping_ci_and_sonar_link_checks_and_reference_badges(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {
+            "schemaVersion": 1,
+            "modules": [make_row(repo, workflow="ci.yml", sonar_key=sonar_key)],
+        }
+        sonar_ci = (
+            "name: CI\n"
+            "on:\n"
+            "  push:\n"
+            "    branches: [main]\n"
+            "jobs:\n"
+            "  build:\n"
+            "    steps:\n"
+            "      - uses: SonarSource/sonarcloud-github-action@v3\n"
+        )
+
+        # Valid HTML-escaped &amp; badge attributes + valid reference-style CI & Sonar badges -> 0 findings!
+        valid_tree = make_tree({
+            ".github/workflows/ci.yml": sonar_ci,
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                '<a href="https://github.com/Hexalith/Hexalith.Sample/actions">'
+                '<img src="https://img.shields.io/github/actions/workflow/status/Hexalith/Hexalith.Sample/ci.yml?branch=main&amp;label=CI" alt="CI &amp; Build"></a>\n'
+                f'<a href="https://sonarcloud.io/summary/new_code?id={sonar_key}&amp;branch=main">'
+                f'<img src="https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&amp;metric=coverage" alt="Coverage"></a>\n'
+                "[![CI][ci-badge]][ci-url]\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "[ci-badge]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg?branch=main\n"
+                "[ci-url]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml\n"
+            ),
+        })
+        badges = extract_badges(valid_tree.read("README.md"))
+        self.assertEqual(len(badges), 3)
+        self.assertEqual(badges[0].alt, "CI & Build")
+        self.assertIn("&label=CI", badges[0].image_url)
+        self.assertIn("&metric=coverage", badges[1].image_url)
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: valid_tree}
+        )
+        self.assertEqual(findings, [])
+
+        # Invalid CI link, Sonar non-sonarcloud link, Sonar missing id=, and disallowed reference badge -> 4 D-BADGE fails!
+        bad_tree = make_tree({
+            ".github/workflows/ci.yml": sonar_ci,
+            "README.md": (
+                "# Hexalith.Sample\n\n"
+                "Sample module description.\n\n"
+                "[![CI][ci-badge]][bad-ci-url]\n"
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)](https://example.com/sonar)\n"
+                f"[![Cov](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=coverage)](https://sonarcloud.io/summary/new_code)\n"
+                "![Discord][disc-badge]\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                "[ci-badge]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml/badge.svg\n"
+                "[bad-ci-url]: https://github.com/Hexalith/Hexalith.Sample/actions/workflows/other.yml\n"
+                "[disc-badge]: https://img.shields.io/discord/12345\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: bad_tree}
+        )
+        badge_findings = [f for f in findings if f.rule == "D-BADGE"]
+        self.assertEqual(len(badge_findings), 4)
+        hints = " ".join(f.hint for f in badge_findings)
+        self.assertIn("GitHub Actions workflow page", hints)
+        self.assertIn("https://sonarcloud.io", hints)
+        self.assertIn("disallowed badge", hints)
 
 
 if __name__ == "__main__":

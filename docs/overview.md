@@ -1,6 +1,6 @@
 # How Hexalith fits together
 
-A Hexalith business module owns the rules and vocabulary for one area of work. For example, Tenants represents tenants, Parties represents people and organizations, and Projects owns project workspaces. A technical module supplies capabilities several business modules share. EventStore supplies the event-sourced runtime, Commons supplies general .NET helpers, and FrontComposer brings module interfaces into a common application.
+A Hexalith business module owns the rules and vocabulary for one area of work. For example, Tenants represents tenants, Parties represents people and organizations, and Projects owns project workspaces. Public documentation uses “business module” for what internal architecture and engineering guides refer to as a “domain module”. A technical module supplies capabilities several business modules share. EventStore supplies the event-sourced runtime, Commons supplies general .NET helpers, and FrontComposer brings module interfaces into a common application.
 
 ## Follow one operation
 

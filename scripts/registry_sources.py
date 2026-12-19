@@ -16,6 +16,7 @@ DOCS_CHECKERS = (
     "scripts/live_link_check.py",
     "scripts/verify_published_readmes.py",
     "scripts/verify_readme_samples.py",
+    "scripts/verify_agent_rules.py",
 )
 CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", "docs/documentation-standard.md",
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",

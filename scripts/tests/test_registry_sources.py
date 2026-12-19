@@ -463,6 +463,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(len(CATALOG), len(set(CATALOG)))
         self.assertIn("scripts/verify_published_readmes.py", DOCS_CHECKERS)
         self.assertIn("scripts/verify_readme_samples.py", DOCS_CHECKERS)
+        self.assertIn("scripts/verify_agent_rules.py", DOCS_CHECKERS)
         rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
         self.assertEqual(len(rules), 16)
         self.assertIn("D-PLANNING", rules)
@@ -475,11 +476,13 @@ class SourceTests(unittest.TestCase):
             "scripts/live_link_check.py": "D-LINK",
             "scripts/verify_published_readmes.py": "D-PACKAGE D-RENDER",
             "scripts/verify_readme_samples.py": "D-QUICKSTART D-PROMPT D-PACKAGE",
+            "scripts/verify_agent_rules.py": "D-ENFORCEMENT D-IDENTITY D-PROMPT",
         }
         for target in (
             "scripts/docs_paired_check.py",
             "scripts/verify_published_readmes.py",
             "scripts/verify_readme_samples.py",
+            "scripts/verify_agent_rules.py",
         ):
             contents = {**base_contents, target: base_contents[target] + " D-BOGUS"}
             tree = GitTree.__new__(GitTree)
