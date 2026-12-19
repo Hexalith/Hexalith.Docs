@@ -1,5 +1,6 @@
 """Validate the Docs registry without network access or package dependencies."""
 import argparse
+import html
 import json
 import re
 import sys
@@ -7,7 +8,8 @@ from pathlib import Path, PurePosixPath
 
 from inventory import forecast, ledger_rows, valid_ids
 from registry_sources import (
-    DOCS, EXTERNAL, LEDGER, MANIFESTS, RULE, check_source, docs_inventory_revision, source_pins,
+    DOCS, EXTERNAL, LEDGER, MANIFESTS, REGISTRY, RULE, check_docs_review, check_module_review, check_source,
+    docs_inventory_revision, external_revision, preview_inputs, source_pins,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,8 +22,39 @@ def relative_file(path):
             and all(part not in {".", "..", ""} for part in path.split("/")))
 
 
+def visible_lines(markdown):
+    """Keep line boundaries intact when skipping examples and HTML comments."""
+    fence = None
+    closing = None
+    for line in markdown.splitlines():
+        if fence:
+            if re.fullmatch(rf" {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*", line):
+                fence = None
+            yield ""
+            continue
+        opening = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if opening and not closing:
+            fence = opening[1]
+            yield ""
+            continue
+        visible = ""
+        while line:
+            marker = re.search(closing or r"<!--|<pre(?=\s|>|$)", line, re.I)
+            if not marker:
+                if not closing:
+                    visible += line
+                break
+            if closing:
+                closing = None
+            else:
+                visible += line[:marker.start()] + " "
+                closing = "-->" if marker[0] == "<!--" else r"</pre\s*>"
+            line = line[marker.end():]
+        yield visible
+
+
 def rule_catalog(standard):
-    lines = standard.splitlines()
+    lines = list(visible_lines(standard))
     headers = [i for i, line in enumerate(lines) if re.match(r"^\|\s*Rule\s*\|", line)]
     if len(headers) != 1:
         raise ValueError("expected one Markdown rule table")
@@ -44,15 +77,33 @@ def rule_catalog(standard):
     return rules
 
 
+def navigation(markdown):
+    """Keep normal Markdown text, excluding indented examples and inline code."""
+    text = "\n".join(line if not line.startswith(("    ", "\t")) else ""
+                     for line in visible_lines(markdown))
+    return re.sub(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", " ", text, flags=re.S)
+
+
+def has_link(text, target):
+    # Require an ordinary link with readable text, excluding images and escapes.
+    links = re.finditer(rf"(?<![!\\])\[([^\[\]\n]+)\]\({re.escape(target)}\)", text)
+    for link in links:
+        label = html.unescape(re.sub(r"<[^>]*>", "", link[1]))
+        if any(c.isalnum() for c in label):
+            return True
+    return False
+
+
 def check_hub(root):
     readme = (root / "README.md").read_text(encoding="utf-8")
-    start = readme.partition("### Start here\n")[2].split("\n##", 1)[0]
+    section = re.search(r"^### Start here[ \t]*\n(.*?)(?=^#{1,3}\s|\Z)", navigation(readme), re.M | re.S)
+    start = section[1] if section else ""
     for page in ("overview.md", "documentation-standard.md", "module-registry.json"):
         target = f"https://github.com/Hexalith/Hexalith.Docs/blob/main/docs/{page}"
-        if f"]({target})" not in start or not (root / "docs" / page).is_file():
+        if not has_link(start, target) or not (root / "docs" / page).is_file():
             raise ValueError(f"missing Start here link or target: {page}")
     overview = (root / "docs/overview.md").read_text(encoding="utf-8")
-    if "](module-registry.json)" not in overview:
+    if not has_link(navigation(overview), "module-registry.json"):
         raise ValueError("overview needs a link to the module registry")
     return rule_catalog((root / "docs/documentation-standard.md").read_text(encoding="utf-8"))
 
@@ -149,7 +200,8 @@ def check_rows(registry, root, pins, rules, check_sources):
     return problems
 
 
-def audit(registry, root, check_sources=False, check_catalog=False, include_forecast=False):
+def audit(registry, root, check_sources=False, check_catalog=False, include_forecast=False,
+          *, registry_path=None):
     try:
         pins = source_pins(root)
         rules = check_hub(root)
@@ -157,14 +209,28 @@ def audit(registry, root, check_sources=False, check_catalog=False, include_fore
         if problems:
             return problems, None
         rows = registry["modules"]
+        revision = pins[DOCS]
+        preview = preview_inputs(root, revision, registry, registry_path)
         docs = next(row for row in rows if row["name"] == DOCS)
-        pins[DOCS] = docs_inventory_revision(
-            root, docs["packages"], pins[DOCS],
-            verify_history=check_sources or check_catalog or include_forecast,
-        )
-        ledger = ledger_rows((root / LEDGER).read_text(encoding="utf-8"))
-        report = forecast(rows, pins, ledger)
+        verify_history = check_sources or check_catalog or include_forecast
+        inventory_pins = pins.copy()
+        inventory_pins[DOCS] = docs_inventory_revision(
+            root, docs["packages"], revision, verify_history=verify_history)
+        ledger = (root / LEDGER).read_text(encoding="utf-8")
+
+        def verify_docs_review(repository, reviewed):
+            if repository != DOCS:
+                return check_module_review(root, reviewed, pins, repository, verify_history=verify_history)
+            if set(preview) - {LEDGER} or external_revision(ledger) != pins[EXTERNAL]:
+                raise ValueError("Docs review requires unchanged catalog inputs and external pin")
+            return check_docs_review(root, reviewed, revision, pins[EXTERNAL], verify_history=verify_history)
+
+        report = forecast(rows, inventory_pins, ledger_rows(ledger), verify_docs_review=verify_docs_review)
+        report["docsRevision"] = revision
+        report["previewInputs"] = preview
         if check_catalog:
+            if preview:
+                problems.append(f"catalog requires committed inputs at HEAD {revision}, preview: {', '.join(preview)}")
             for row in rows:
                 if row["descriptionStatus"] != "confirmed" or row["categoryStatus"] != "confirmed":
                     problems.append(f"{row['name']}: catalog requires confirmed description and category")
@@ -181,14 +247,15 @@ def validate(registry, root, check_sources=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", type=Path, default=ROOT / "docs/module-registry.json")
+    parser.add_argument("--registry", type=Path, default=ROOT / REGISTRY, help="preview an alternate registry")
     parser.add_argument("--check-sources", action="store_true", help="verify local Git objects for all 21 source revisions")
-    parser.add_argument("--check-catalog", action="store_true", help="require maintainer confirmations")
+    parser.add_argument("--check-catalog", action="store_true", help="require committed maintainer confirmations")
     parser.add_argument("--forecast", action="store_true", help="print the outstanding workload as JSON")
     args = parser.parse_args()
     try:
         data = json.loads(args.registry.read_text(encoding="utf-8"))
-        problems, report = audit(data, ROOT, args.check_sources, args.check_catalog, args.forecast)
+        problems, report = audit(data, ROOT, args.check_sources, args.check_catalog, args.forecast,
+                                 registry_path=args.registry)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
@@ -198,7 +265,13 @@ def main():
     if args.forecast:
         print(json.dumps(report, indent=2))
         return 0
-    print(f"Validated {len(data['modules'])} module registry entries, {report['pendingInventories']} inventories pending")
+    if report["previewInputs"]:
+        print(f"Preview against {report['docsRevision']}: {', '.join(report['previewInputs'])}")
+    if report["repositories"][DOCS]["sourceRevision"] is None:
+        print(f"{DOCS}: shallow history, inventory approval unverified")
+    pending = report["pendingInventories"]
+    noun = "inventory" if pending == 1 else "inventories"
+    print(f"Validated {len(data['modules'])} module registry entries, {pending} {noun} pending")
     return 0
 
 

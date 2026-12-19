@@ -10,6 +10,7 @@ from registry_sources import docs_inventory_revision
 
 class InventoryTests(unittest.TestCase):
     revision = "a" * 40
+    reviewed = "d" * 40
 
     def setUp(self):
         self.packages = {"ids": []}
@@ -22,7 +23,8 @@ class InventoryTests(unittest.TestCase):
 
     def report(self):
         modules = [{"name": "Module", "packages": self.packages}]
-        return forecast(modules, {"Module": self.revision}, {"Module": self.row})
+        return forecast(modules, {"Module": self.revision}, {"Module": self.row},
+                        verify_docs_review=lambda name, sha: name == "Module" and sha == self.reviewed)
 
     def test_confirmed_empty_inventory_permits_exemption_but_does_not_accept_migration(self):
         self.confirm([])
@@ -32,6 +34,43 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(result["repositories"]["Module"]["packageExempt"])
         self.assertEqual(result["openMigrations"], 1)
         self.assertEqual(result["unknownPackageCounts"], 0)
+
+    def accept(self):
+        self.confirm([])
+        self.row[:] = [
+            "2024-02-29 / owner",
+            f"Passed {self.reviewed} [Docs](https://github.com/Hexalith/Hexalith.Docs/actions/runs/12)",
+            f"Passed {self.revision} [fail-mode](https://github.com/Hexalith/Module/actions/runs/34)",
+            "Confirmed (0)", "Not applicable",
+        ]
+
+    def test_only_real_dates_with_completed_reviews_close_a_migration(self):
+        self.accept()
+        self.assertEqual(self.report()["openMigrations"], 0)
+        for day in ("2023-02-29", "2024-13-01", "2024-02-31", "20240229"):
+            self.row[0] = day + " / owner"
+            with self.subTest(day=day), self.assertRaisesRegex(ValueError, "acceptance date"):
+                self.report()
+        self.row[0] = "2024-02-29 / owner"
+        for index, label in ((1, "readability"), (2, "hosted docs check")):
+            passing = self.row[index]
+            for failed in ("", "Pending", "Unverified", "Failed", "Warnings", "Passed",
+                           passing.split(" [")[0], passing.replace("/Hexalith/", "/Other/")):
+                self.row[index] = failed
+                with self.subTest(label=label, failed=failed), self.assertRaisesRegex(ValueError, label):
+                    self.report()
+            self.row[index] = passing
+
+    def test_renewed_inventory_cannot_reuse_reviews_from_an_earlier_revision(self):
+        self.accept()
+        previous = self.revision
+        self.revision = "b" * 40
+        self.confirm([])
+        with self.assertRaisesRegex(ValueError, "hosted docs check"):
+            self.report()
+        self.row[2] = self.row[2].replace(previous, self.revision)
+        self.reviewed = "c" * 40
+        self.assertEqual(self.report()["openMigrations"], 1)
 
     def test_empty_legacy_inventory_stays_pending_and_cannot_close_migration(self):
         result = self.report()
@@ -79,6 +118,19 @@ class InventoryTests(unittest.TestCase):
                 self.report()
         self.row[4] = f"1 of 1 verified v2.0.0 {self.revision} New"
         self.assertEqual(self.report()["knownIdsAwaitingVerification"], 0)
+
+    def test_release_progress_uses_stable_publication_versions(self):
+        self.packages["ids"] = ["Example"]
+        self.confirm(["Example"])
+        self.row[3] = "Confirmed (1)"
+        for version in ("1.2", "v1.2.3.4+ci-1.build", "1.2.3+sha.1234abcd"):
+            self.row[4] = f"1 of 1 verified {version} {self.revision} Example"
+            with self.subTest(version=version):
+                self.assertEqual(self.report()["knownIdsAwaitingVerification"], 0)
+        for version in ("1.2.3+ci_1", "v1.2+ci..1", "1.2+.ci", "1.2+ci.", "1.2+é", "1.2-beta", "١.2"):
+            self.row[4] = f"1 of 1 verified {version} {self.revision} Example"
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "verified progress"):
+                self.report()
 
     def test_wrong_revision_proposal_and_changed_to_empty_are_pending(self):
         self.confirm([])

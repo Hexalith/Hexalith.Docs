@@ -30,28 +30,47 @@ git -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update
 python3 scripts/validate_registry.py --check-sources
 ```
 
-The audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. The audit resolves rule IDs in the Builds checker and AI.Tools instructions against the standard.
+The audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks. The audit resolves rule IDs from the pinned Builds checker, AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table.
 
-Release manifests identify packages and their projects. The audit rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification. List each package project's own nonempty `README.md` in `projectReadmes`. Only packages without a project README use the repository root README.
+Release manifests identify packages and their projects. The audit reads `PackageId` declarations in order, starting with the project filename without its extension. A later unconditional value replaces earlier assignments. If a conditional override leaves more than one possible ID, the audit fails. The audit also rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification.
+
+List each package project's own nonempty `README.md` in `projectReadmes`. The file must sit beside the pinned project and its parent directory must match that project's package ID. The publication verifier uses that directory name to select the README. Only packages without a project README use the nonempty repository root README.
 
 ## Review inventory and forecast capacity
 
-Run the workload forecast before scheduling reviews. Use `--check-catalog` as a separate publication check. It fails while any description, category or inventory awaits confirmation.
+Run the workload forecast before scheduling reviews. Use `--check-catalog` on the maintainer's committed candidate. It fails while any description, category or inventory awaits confirmation.
 
 ```sh
 python3 scripts/validate_registry.py --forecast
 python3 scripts/validate_registry.py --check-sources --check-catalog
 ```
 
+You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py` and `scripts/verify_published_readmes.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
+
+Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
+
 The JSON forecast lists open migrations, publishing repositories and package IDs awaiting verification. Proposed IDs count toward the workload. A pending empty inventory has an unknown count (`null`). The totals remain provisional while `inventoryComplete` is false. Use measured review, release and verification rates and the owners' available days to project finish dates.
 
 Only a maintainer records an owner's approval. In `packages.ownerConfirmation`, record `status` as `confirmed`, `sourceRevision` as the full approved commit SHA and `ids` as a separate copy of the exact approved package set. Missing confirmation, a changed set or a changed source requires fresh review. An exposure review supplies no package approval.
 
-For Docs, record the reviewed revision in a later commit with unchanged package inputs. The default check validates the evidence format, package set and ledger in a shallow checkout. Each of `--check-sources`, `--forecast` and `--check-catalog` also requires the approved Docs commit and its history locally to verify ancestry and unchanged package inputs.
+For Docs, record the reviewed revision in a later commit with unchanged package inputs. The offline check verifies ancestry and compares package inputs whenever history is available. If those inputs changed, return the ledger row to pending. When a shallow checkout lacks the history, the default check still validates the recorded approval and ledger for consistency. It counts Docs as pending and grants no exemption or verification credit. Each of `--check-sources`, `--forecast` and `--check-catalog` requires the approved Docs commit and its history locally.
 
 Keep the corresponding launch ledger row at `Pending (N proposed)` until approval. For zero proposed IDs, keep package evidence at `Pending`. After approval use `Confirmed (N)` and record `0 of N verified`. Only `Confirmed (0)` qualifies for `Not applicable`. Keep the migration open until inventory and verification are complete.
 
-For positive progress, write `1 of 2 verified v1.2.3 <sourceRevision> Package.One,Package.Two` in the verified republish count cell. Use the actual release version, full approved SHA and **all** approved IDs separated by commas without spaces. Reset credit when the revision or package set changes, even when the count stays the same.
+For positive progress, write `1 of 2 verified v1.2.3 <sourceRevision> Package.One,Package.Two` in the verified republish count cell. Use the actual stable release version, full approved SHA and **all** approved IDs separated by commas without spaces. The version follows the publication verifier's syntax with an optional leading `v` in the ledger. Build metadata such as `+ci.42` is valid. Empty components and underscores fail. Reset credit when the revision or package set changes, even when the count stays the same.
+
+Leave Level 1 acceptance blank or `Pending` until the rendered page review, inventory approval and package verification are complete. Record each passing run with its full commit SHA and actual GitHub Actions run ID. The offline check validates the recorded revisions and link formats. Inspect the runs separately to confirm the results.
+
+- **Readability** — `Passed <reviewRevision> [Docs](https://github.com/Hexalith/Hexalith.Docs/actions/runs/<id>)`
+- **Hosted docs check** — `Passed <sourceRevision> [fail-mode](https://github.com/Hexalith/<repository>/actions/runs/<id>)`
+
+For a module, `reviewRevision` identifies the Docs acceptance commit in local Docs history. That commit must pin the module's hosted `sourceRevision` through a direct gitlink or the external BmadSkills record. The hosted SHA must still match the module's current pin.
+
+For Docs itself, use the reviewed Docs SHA in both cells. Its package approval can refer to an earlier commit. Record the reviewed Docs SHA in a later ledger entry. The validator checks ancestry and compares the root README, guides, registry, templates, validation scripts, workflow and package inputs, submodule declarations, direct gitlinks and external BmadSkills pin. A ledger update alone can preserve the review. A change to any of those inputs requires fresh reviews.
+
+The forecast reports `reviewRevision` only for a closed migration. If shallow CI lacks the reviewed Docs history, the offline check still checks both links and leaves the migration open. The source, forecast and catalog commands require that history locally.
+
+Renew both reviews when the source changes. To close a migration, enter a valid calendar date and reviewer role in the form `YYYY-MM-DD / reviewer role`.
 
 The primary package and quickstart selections are editorial proposals until approved. An empty quickstart list selects “Start here.” A null category or badge source awaits evidence. Paths for guides, AppHosts and containers refer to checked-in files. CI ownership describes the intended delivery owner. Each module's actual workflow determines current enforcement.
 
