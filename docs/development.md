@@ -16,21 +16,39 @@ The documentation standard specifies the public pages. The registry records whic
 
 ## Build and test
 
-The guide is Markdown rendered by GitHub. Run the offline checks after each change. They check the “Start here” links, rule table, registry and launch inventory together. CI runs these checks without submodules.
+The guide is Markdown rendered by GitHub. Run the offline checks after each change. They check the “Start here” links, rule table, registry, paired repository rules and launch inventory together. CI runs these checks without submodules alongside a pinned `Hexalith.Builds` check in warning mode.
 
 ```sh
 python3 scripts/validate_registry.py
+python3 scripts/docs_paired_check.py --repo Hexalith.Docs --mode warn
 python3 -m unittest discover -s scripts/tests
 ```
 
-For a source audit, initialize the direct dependencies once. Make sure the sibling BmadSkills repository contains the external commit listed by `--forecast`. The validator reads local Git objects and never fetches missing revisions.
+For a source audit across all 21 repositories, initialize the direct dependencies once. Make sure the sibling BmadSkills repository contains the external commit listed by `--forecast`. The offline scripts read local Git objects and never fetch missing revisions.
 
 ```sh
 git -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init
 python3 scripts/validate_registry.py --check-sources
+python3 scripts/docs_paired_check.py --mode warn
 ```
 
-The audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks. The audit resolves rule IDs from the pinned Builds checker, AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table.
+`scripts/docs_paired_check.py` checks registry alignment, offline cross-repository links and GitHub heading fragments, planning-content patterns and `.github/hexalith-docs.json` suppressions across the pinned trees. Pass `--org-repo-sha <sha> --org-repo-path <path>` when checked pages link to `Hexalith/.github`. Use `--mode fail` to block on unsuppressed `fail`-level findings on checked pages (`report`-level findings never exit non-zero) and `--summary <path>` to append a Markdown summary. Suppressions are permitted only for reasoned exact 40-character commit SHA matches on `D-PLANNING`; badge rules are never suppressible.
+
+To calibrate candidate `D-PLANNING` patterns across all 21 pinned revisions and write a Markdown coverage report, run:
+
+```sh
+python3 scripts/calibrate_planning.py --output <report-path>
+```
+
+To inspect deduplicated external URLs and badge targets offline before running online checks, or to run the `lychee` v0.24.2 live-link report for one migration or the weekly 21-repository schedule, run:
+
+```sh
+python3 scripts/live_link_check.py --repo Hexalith.Docs --dry-run
+python3 scripts/live_link_check.py --repo Hexalith.Commons
+python3 scripts/live_link_check.py --weekly --output <report-path>
+```
+
+The audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks. The audit resolves rule IDs from the Docs checker scripts, pinned Builds checker, AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table.
 
 Release manifests identify packages and their projects. The audit reads `PackageId` declarations in order, starting with the project filename without its extension. A later unconditional value replaces earlier assignments. If a conditional override leaves more than one possible ID, the audit fails. The audit also rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification.
 
@@ -45,7 +63,7 @@ python3 scripts/validate_registry.py --forecast
 python3 scripts/validate_registry.py --check-sources --check-catalog
 ```
 
-You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py` and `scripts/verify_published_readmes.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
+You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/docs_paired_check.py`, `scripts/calibrate_planning.py` and `scripts/live_link_check.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
 
 Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
 
@@ -84,9 +102,10 @@ python3 scripts/verify_published_readmes.py
 
 For one release, add `--module Hexalith.Commons --version <published-stable-version>`. Then inspect the public NuGet page for rendering and working links.
 
-For the pilot documentation checks, initialize Builds and the target repository, then run from the Docs root:
+For the documentation checks, initialize Builds and the target repository, then run from the Docs root:
 
 ```sh
+python3 references/Hexalith.Builds/Github/lib/docs_check.py --root . --mode warn --repository Hexalith/Hexalith.Docs
 python3 references/Hexalith.Builds/Github/lib/docs_check.py --root references/Hexalith.Commons --mode warn
 ```
 

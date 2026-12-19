@@ -10,9 +10,14 @@ DOCS = "Hexalith.Docs"
 EXTERNAL = "Hexalith.BmadSkills"
 LEDGER = "_bmad-output/initiative-docs/launch-ledger.md"
 REGISTRY = "docs/module-registry.json"
+DOCS_CHECKERS = (
+    "scripts/docs_paired_check.py",
+    "scripts/calibrate_planning.py",
+    "scripts/live_link_check.py",
+)
 CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", "docs/documentation-standard.md",
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",
-           "scripts/verify_published_readmes.py")
+           "scripts/verify_published_readmes.py", *DOCS_CHECKERS)
 CHECKER = "Github/lib/docs_check.py"
 COPILOT = ".github/copilot-instructions.md"
 MANIFESTS = {"tools/release-packages.json", "eng/release-packages.json"}
@@ -262,19 +267,33 @@ def check_packages(tree, packages):
         raise ValueError("missing root README.md fallback")
 
 
-def check_rule_references(tree, files, rules):
+def check_rule_references(tree, files, rules, *, preview_root=None):
+    base = preview_root.resolve() if preview_root is not None else None
     for path in sorted(files):
-        unknown = set(RULE.findall(tree.read(path))) - rules
-        if unknown:
-            raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
+        checked = False
+        if path in tree.files:
+            unknown = set(RULE.findall(tree.read(path))) - rules
+            if unknown:
+                raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
+            checked = True
+        if base is not None:
+            local = preview_root / path
+            if local.is_file() and local.resolve() == base / path:
+                unknown = set(RULE.findall(local.read_text(encoding="utf-8-sig"))) - rules
+                if unknown:
+                    raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
+                checked = True
+        if not checked:
+            tree.read(path)
 
 
-def check_source(root, row, revision, files, rules):
+def check_source(root, row, revision, files, rules, *, preview_root=None):
     name = row["name"]
     repo = root / "references" / name
     rule_files = set()
     if name == DOCS:
         repo = root
+        rule_files.update(DOCS_CHECKERS)
     elif name == EXTERNAL:
         repo = root.parent / "bmadskills"
     elif name == "Hexalith.Builds":
@@ -290,4 +309,4 @@ def check_source(root, row, revision, files, rules):
     for path in set(files) - set(row["packages"]["projectReadmes"]):
         tree.read(path)
     check_packages(tree, row["packages"])
-    check_rule_references(tree, rule_files, rules)
+    check_rule_references(tree, rule_files, rules, preview_root=preview_root if name == DOCS else None)

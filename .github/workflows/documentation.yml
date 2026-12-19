@@ -20,5 +20,28 @@ jobs:
           submodules: false
       - name: Validate the module registry
         run: python3 scripts/validate_registry.py
+      - name: Run paired documentation check
+        run: python3 scripts/docs_paired_check.py --repo Hexalith.Docs --mode warn --summary "$GITHUB_STEP_SUMMARY"
       - name: Run registry tests
         run: python3 -m unittest discover -s scripts/tests
+
+  docs-check:
+    name: Documentation check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the guide hub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repo
+          persist-credentials: false
+          submodules: false
+      - name: Check out pinned Hexalith.Builds checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Hexalith/Hexalith.Builds
+          ref: acefd8f54695ad722e0a339881a90906c9dc173d # v6.18.1
+          path: builds
+          persist-credentials: false
+          submodules: false
+      - name: Run pinned Builds documentation check
+        run: python3 builds/Github/lib/docs_check.py --root repo --mode warn --repository Hexalith/Hexalith.Docs

@@ -14,4 +14,4 @@ Identify health endpoints, useful log events and how to tell a delayed operation
 
 ## Release procedure
 
-Describe who starts a release, the evidence required, how to verify the published artifact and how to recover from an interrupted release.
+Name the release owner and required approvals. Record the source revision, expected artifacts and recovery steps for an interrupted release. For packages, verify each approved ID, stable version, selected README and rendered NuGet page.

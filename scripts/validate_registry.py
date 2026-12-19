@@ -108,7 +108,7 @@ def check_hub(root):
     return rule_catalog((root / "docs/documentation-standard.md").read_text(encoding="utf-8"))
 
 
-def check_rows(registry, root, pins, rules, check_sources):
+def check_rows(registry, root, pins, rules, check_sources, *, check_catalog=False):
     problems = []
     if (not isinstance(registry, dict) or type(registry.get("schemaVersion")) is not int
             or registry["schemaVersion"] != 1 or not isinstance(registry.get("modules"), list)):
@@ -192,7 +192,10 @@ def check_rows(registry, root, pins, rules, check_sources):
             continue
         if check_sources and len(problems) == before:
             try:
-                check_source(root, row, pins[name], files, rules)
+                check_source(
+                    root, row, pins[name], files, rules,
+                    preview_root=None if check_catalog else root,
+                )
             except (OSError, ValueError) as error:
                 problems.append(f"{name} at {pins[name]}: {error}")
     for name in sorted(set(expected) - names):
@@ -205,7 +208,7 @@ def audit(registry, root, check_sources=False, check_catalog=False, include_fore
     try:
         pins = source_pins(root)
         rules = check_hub(root)
-        problems = check_rows(registry, root, pins, rules, check_sources)
+        problems = check_rows(registry, root, pins, rules, check_sources, check_catalog=check_catalog)
         if problems:
             return problems, None
         rows = registry["modules"]

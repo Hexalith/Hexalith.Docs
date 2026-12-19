@@ -61,9 +61,8 @@ git diff --check
 
 - On 18 December 2026 the authorized owner approved [all 21 rows and their exact source revisions](../maintainer-acceptance.md), including 21 descriptions, 17 category recommendations, 103 IDs across 16 repositories and five empty sets. Four existing category confirmations and all badge keys remain unchanged.
 - AI.Tools, BmadSkills, CiCd, Docs and Platform have owner-approved empty inventories. The owner explicitly approved BmadSkills `c0b2171aa205ba2743413a7e61732a16762d4b8b` for inventory use. The registry and ledger record those decisions.
-- The maintainer confirmed the reviewed values following proposal commit `e1e621340fb80cdd38761f0910e87db2f8822a9b`. The pending registry diff changes only the 59 approval statuses. The 21 ledger rows match those inventories and give zero republish credit.
-- The working tree passed the offline, pinned-source and catalog checks, all 35 tests and `git diff --check`. The forecast reports zero pending inventories, zero unknown counts, five exemptions and 103 IDs awaiting verification across 16 repositories. All 21 migrations remain open.
-- The [maintainer commit and publication checks](../maintainer-acceptance.md#maintainer-recording-steps) remain open. Inventory approval grants no push, release or publication authority. The earlier security disposition covers neither the public proposal nor the next candidate.
+- After proposal commit `e1e621340fb80cdd38761f0910e87db2f8822a9b`, the maintainer confirmed the reviewed values. The 18 December working tree passed the then-current offline, pinned-source and catalog checks, all 35 tests and `git diff --check`. The [committed result](#committed-candidate-on-19-december-2026) supersedes this preview.
+- Inventory approval grants no push, release or publication authority. The earlier security disposition covers neither the public proposal nor the confirmed catalog.
 
 ## Follow-up verification on 19 December 2026
 
@@ -77,9 +76,19 @@ The earlier working-tree catalog result and 35 tests describe the previous valid
 
 All nine findings from the two review passes have regression coverage. All 54 tests passed locally and in a depth-one checkout without submodules. The shallow run withheld the Docs exemption and refused the forecast without history. Offline validation, the 21-source audit, the full-history forecast and `git diff --check` passed. The inventory digest and forecast totals are unchanged.
 
-The combined command exited 1 as expected. The registry, ledger and three modified validator scripts differ from HEAD. Deliver the validator changes separately before the maintainer records and freezes the four owner records. Rerun the combined command on that exact commit.
+The combined command exited 1 as expected while the registry, ledger and three validator scripts differed from HEAD. This preview preceded the separate validator and maintainer commits.
 
-At 07:22 UTC on 19 December, the three Start here links returned HTTP 200 signed out. GitHub served `e1e621340fb80cdd38761f0910e87db2f8822a9b` and all three raw files matched that commit byte for byte. The public registry lists 103 IDs and zero confirmed descriptions. The proposal still needs security review. The frozen candidate, publication authorization and signed-out verification of the confirmed registry remain outstanding.
+At 07:22 UTC on 19 December, the three Start here links returned HTTP 200 signed out. GitHub served proposal `e1e621340fb80cdd38761f0910e87db2f8822a9b` and all three raw files matched that commit byte for byte. That registry listed 103 IDs and zero confirmed descriptions.
+
+### Committed candidate on 19 December 2026
+
+The [guide hub requirements](../epic-establish-a-guide-hub-that-maintainers-can-publish.md#requirements) have the following evidence at Docs `828438f1c91cfcfff8688b28bcd7dde74b7fe286`. The validator landed separately at `2f7062a069880e143e890b0c961a3dfce853e8f5`.
+
+- **R1 and NFR-5, standard.** The source audit passed against the single 15-rule table, the pinned Builds checker and AI.Tools instructions. The [Documentation run](https://github.com/Hexalith/Hexalith.Docs/actions/runs/50459736157) passed the offline registry and test steps. All 54 local tests passed.
+- **R2, inventory.** Before these follow-up edits, `run-with-temp python3 scripts/validate_registry.py --check-sources --check-catalog --forecast` exited 0 on the clean maintainer commit with no preview inputs. The four expected files changed. The registry diff consisted solely of the 59 [approved status changes](../maintainer-acceptance.md). All 21 inventories are complete with zero unknown counts. The [ledger](../../../launch-ledger.md#publication-and-release-decisions) tracks the outstanding migrations and package evidence.
+- **R10, public access.** At 07:33:47–48 UTC, all three [Start here](../../../../../README.md#start-here) links returned HTTP 200 signed out without redirects. GitHub identified the maintainer commit on each page. The raw overview, standard and registry on `main` matched that commit byte for byte. Registry SHA-256 was `013f0e7dd6e35bec18d56b68728c01a6644febca66f9bb30a3b0116ed42bfca2`.
+
+**Still in review.** The [security disposition](../../../launch-ledger.md#security-disposition-and-final-check) covers the earlier baseline only. The security and Docs maintainers must reconcile continued visibility and separate authorization for the actual public revision. These notes are outside the checked commit. See the [remaining steps](../maintainer-acceptance.md#maintainer-recording-steps).
 
 ## Review Triage Log
 

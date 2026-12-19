@@ -2,7 +2,7 @@
 
 **18 December 2026 · Owner review complete for all 21 repositories.** The maintainer approved the descriptions, categories and package scope without exceptions, then explicitly affirmed authority and approval for all 21 inventories, including the five empty sets and the external BmadSkills revision. The approval applies to the [exact IDs and source revisions below](#exact-package-ids-and-readmes). It grants no release or publication authority.
 
-The maintainer confirmed the reviewed values after Docs proposal commit `e1e621340fb80cdd38761f0910e87db2f8822a9b`. Under AD-16, only a maintainer commit records these confirmations. The [publication gate](#maintainer-recording-steps) remains open.
+The maintainer recorded the reviewed values on 19 December in Docs `828438f1c91cfcfff8688b28bcd7dde74b7fe286` after proposal `e1e621340fb80cdd38761f0910e87db2f8822a9b`. The [committed catalog and signed-out checks](tickets/story-publish-the-standard-and-inventory-plan.md#committed-candidate-on-19-december-2026) passed. The [visibility and authorization review](#maintainer-recording-steps) remains open.
 
 The reviewed [registry](../../../../docs/module-registry.json) with the agreed wording and categories had SHA-256 `2224dde69eb6b3edfd0f72412f407d0f58a9eb83986ec261201dd78944fe1c01`. Adding the 21 proposed `packages.ownerConfirmation` records gives SHA-256 `f245475d3302c4887b3214f2c264bdab91172b2fde246d5d9181d9118b0033bf`. The registry with only the 59 status changes below has SHA-256 `013f0e7dd6e35bec18d56b68728c01a6644febca66f9bb30a3b0116ed42bfca2`. All package IDs, source revisions, descriptions, categories and badge keys match the proposal.
 
@@ -331,17 +331,17 @@ Owner approved `[]` at this revision. Package verification is inapplicable at th
 
 ## Checks and remaining gates
 
-The results and validator limits below describe the 18 December review. The [follow-up verification](tickets/story-publish-the-standard-and-inventory-plan.md#follow-up-verification-on-19-december-2026) covers the revised validator. It treats this working tree as a preview and requires a committed candidate for the catalog check.
+The following results and validator limits describe the 18 December review. The [19 December verification](tickets/story-publish-the-standard-and-inventory-plan.md#follow-up-verification-on-19-december-2026) distinguishes the earlier previews from the committed result.
 
 The [decision rules](../../architecture-docs-2026-11-11/architecture-docs-2026-11-11.md) and [maintainer instructions](../../../../docs/development.md) govern the registry and ledger. The catalog gate reads recorded confirmations from the registry.
 
 - Offline, pinned-source and catalog checks passed for all 21 rows in the working tree. All 35 tests and `git diff --check` passed. The visible rule table contains 15 unique IDs.
 - The approved scope contains five exemptions, 103 IDs awaiting verification across 16 repositories and 21 open migrations. All 21 inventories are resolved at their recorded source revisions.
-- The [signed-out recheck](tickets/story-publish-the-standard-and-inventory-plan.md#acceptance-evidence-on-18-december-2026) found the 103-ID proposal on public main. The security maintainer must review continued visibility of that revision now. The confirmed registry still needs its own security disposition and signed-out verification.
+- The [18 December signed-out recheck](tickets/story-publish-the-standard-and-inventory-plan.md#acceptance-evidence-on-18-december-2026) found the 103-ID proposal on public main. At that point the confirmed registry had yet to be verified publicly.
 
 ### Validator limits found during review
 
-The additional checks below support this specific inventory. Address the validator limits before relying on automated acceptance for later revisions.
+The additional checks below supported the original inventory. The revised validator and regression tests subsequently addressed these four findings.
 
 | Check | Finding | Evidence for this snapshot |
 | --- | --- | --- |
@@ -352,9 +352,9 @@ The additional checks below support this specific inventory. Address the validat
 
 ### Maintainer recording steps
 
-1. **Docs maintainer.** Commit only the [registry](../../../../docs/module-registry.json), [launch ledger](../../launch-ledger.md), this review and the [open story](tickets/story-publish-the-standard-and-inventory-plan.md). Freeze that commit. Run `run-with-temp python3 scripts/validate_registry.py --check-sources --check-catalog --forecast` again on it. The 19 gitlinks and Docs package inputs are unchanged since the baseline. Renew inventory approval if an approved source or package set changes.
+1. **Recorded and verified.** The maintainer commit contains only the [registry](../../../../docs/module-registry.json), [launch ledger](../../launch-ledger.md), this review and the [open story](tickets/story-publish-the-standard-and-inventory-plan.md#committed-candidate-on-19-december-2026). The combined check passed on that commit. The 19 gitlinks and Docs package inputs are unchanged since the baseline. Renew inventory approval if an approved source or package set changes.
 2. **Security maintainer.** The [previous disposition](../../launch-ledger.md#security-disposition-and-final-check) covers only `51cf747a2f33f9d6f19cf5e180119d8575cb1855`. Follow the [private review procedure](exposure-review.md#recheck-and-close) for the proposal and the frozen commit. Reconcile both planning folders through every intervening revision and parent, all 19 pins and all 21 public tips. Verify secret scanning and push protection independently on all 22 targets. Record the review, any remediation and the dated disposition for the exact SHA privately outside the candidate.
-3. **Docs maintainer.** Obtain separate publication authorization. Immediately before publication, recheck the approved inventory, protections and public tips and match the publication SHA to the signed-off SHA. A different commit requires fresh reconciliation and disposition. After publication, follow all three Start here links signed out and verify the overview, standard and 103-ID registry against that commit. Record the served revision and results in later evidence.
+3. **Docs maintainer.** The confirmed catalog is already public. Establish and record separate authorization for continued visibility with the security maintainer immediately. The signed-out observation establishes what readers received. For any subsequent publication, recheck the inventory, protections and public tips, match the exact authorized SHA immediately beforehand and repeat the signed-out checks afterward. A different commit requires fresh reconciliation and disposition.
 
 [src1]: https://github.com/Hexalith/Hexalith.Platform/blob/7f79f5e4fbd17ccaba923e78a0f2b304ab6cb4c8/README.md
 [src2]: https://github.com/Hexalith/Hexalith.Agents/blob/423076ab60bd143cff32272e155f016274e75b1c/src/Hexalith.Agents.Contracts/Agent/Commands/CreateAgent.cs
