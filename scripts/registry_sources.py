@@ -12,6 +12,8 @@ LEDGER = "_bmad-output/initiative-docs/launch-ledger.md"
 REGISTRY = "docs/module-registry.json"
 DOCS_CHECKERS = (
     "scripts/docs_paired_check.py",
+    "scripts/markdown_utils.py",
+    "scripts/check_output.py",
     "scripts/calibrate_planning.py",
     "scripts/live_link_check.py",
     "scripts/verify_published_readmes.py",
@@ -22,6 +24,7 @@ CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", "docs/documentatio
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",
            *DOCS_CHECKERS)
 CHECKER = "Github/lib/docs_check.py"
+CI_CONFIG = ".github/hexalith-ci.json"
 COPILOT = ".github/copilot-instructions.md"
 MANIFESTS = {"tools/release-packages.json", "eng/release-packages.json"}
 RULE = re.compile(r"\bD-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b")
@@ -271,23 +274,27 @@ def check_packages(tree, packages):
 
 
 def check_rule_references(tree, files, rules, *, preview_root=None):
-    base = preview_root.resolve() if preview_root is not None else None
     for path in sorted(files):
-        checked = False
-        if path in tree.files:
-            unknown = set(RULE.findall(tree.read(path))) - rules
-            if unknown:
-                raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
-            checked = True
-        if base is not None:
-            local = preview_root / path
-            if local.is_file() and local.resolve() == base / path:
-                unknown = set(RULE.findall(local.read_text(encoding="utf-8-sig"))) - rules
-                if unknown:
-                    raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
-                checked = True
-        if not checked:
-            tree.read(path)
+        local = None
+        if preview_root is not None:
+            local = preview_root
+            for part in path.split("/"):
+                local = local / part
+                if part in ("", ".", "..") or local.is_symlink():
+                    raise ValueError(f"missing source file {path}: unsafe preview path or symlink")
+            if local.resolve() != preview_root.resolve() / path:
+                raise ValueError(f"unsafe preview path {path}: redirected outside its expected location")
+            if local.exists() and not local.is_file():
+                raise ValueError(f"expected regular preview file {path}")
+        content = local.read_text(encoding="utf-8-sig") if local and local.is_file() else tree.read(path)
+        unknown = set(RULE.findall(content)) - rules
+        if unknown:
+            raise ValueError(f"{path}: undefined documentation rules {sorted(unknown)}")
+
+
+def cicd_adopted(row, tree):
+    """Target ownership alone does not establish adoption at a pinned revision."""
+    return row.get("ciOwnerTarget") == "CiCd" and CI_CONFIG in tree.files
 
 
 def check_source(root, row, revision, files, rules, *, preview_root=None):
@@ -307,8 +314,10 @@ def check_source(root, row, revision, files, rules, *, preview_root=None):
         if "hexalith-llm-instructions.md" not in rule_files:
             raise ValueError("missing AI.Tools instructions")
         rule_files.add(COPILOT)
-    paths = set(files) | MANIFESTS | rule_files | {"README.md", "src", "tests"}
+    paths = set(files) | MANIFESTS | rule_files | {"README.md", "src", "tests", CI_CONFIG}
     tree = GitTree(repo, revision, paths, include_root_projects=True)
+    if cicd_adopted(row, tree) and row["badges"]["workflow"] != "ci.yml":
+        raise ValueError("CiCd-managed repositories must register ci.yml as the badge workflow")
     for path in set(files) - set(row["packages"]["projectReadmes"]):
         tree.read(path)
     check_packages(tree, row["packages"])

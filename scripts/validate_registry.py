@@ -7,6 +7,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from inventory import forecast, ledger_rows, valid_ids
+from markdown_utils import visible_lines
 from registry_sources import (
     DOCS, EXTERNAL, LEDGER, MANIFESTS, REGISTRY, RULE, check_docs_review, check_module_review, check_source,
     docs_inventory_revision, external_revision, preview_inputs, source_pins,
@@ -20,37 +21,6 @@ def relative_file(path):
     return (isinstance(path, str) and bool(path) and "\\" not in path
             and ":" not in path and "\x00" not in path and not PurePosixPath(path).is_absolute()
             and all(part not in {".", "..", ""} for part in path.split("/")))
-
-
-def visible_lines(markdown):
-    """Keep line boundaries intact when skipping examples and HTML comments."""
-    fence = None
-    closing = None
-    for line in markdown.splitlines():
-        if fence:
-            if re.fullmatch(rf" {{0,3}}{fence[0]}{{{len(fence)},}}[ \t]*", line):
-                fence = None
-            yield ""
-            continue
-        opening = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
-        if opening and not closing:
-            fence = opening[1]
-            yield ""
-            continue
-        visible = ""
-        while line:
-            marker = re.search(closing or r"<!--|<pre(?=\s|>|$)", line, re.I)
-            if not marker:
-                if not closing:
-                    visible += line
-                break
-            if closing:
-                closing = None
-            else:
-                visible += line[:marker.start()] + " "
-                closing = "-->" if marker[0] == "<!--" else r"</pre\s*>"
-            line = line[marker.end():]
-        yield visible
 
 
 def rule_catalog(standard):

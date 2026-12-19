@@ -458,32 +458,45 @@ class SourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, path + ".*D-UNKNOWN"):
                 check_rule_references(self.tree, {path}, {"D-README"})
 
+    def test_real_docs_checkers_cite_only_rules_in_the_standard(self):
+        rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
+        expected = {
+            "scripts/docs_paired_check.py", "scripts/calibrate_planning.py", "scripts/live_link_check.py",
+            "scripts/verify_published_readmes.py", "scripts/verify_readme_samples.py",
+            "scripts/verify_agent_rules.py", "scripts/markdown_utils.py", "scripts/check_output.py",
+        }
+        self.assertLessEqual(expected, set(DOCS_CHECKERS))
+        # No committed blob can stand in for a missing working file.
+        check_rule_references(self.tree, DOCS_CHECKERS, rules, preview_root=ROOT)
+
+    def test_only_adopted_cicd_repositories_must_register_ci_yml(self):
+        config = ".github/hexalith-ci.json"
+        row = {"name": "Hexalith.Platform", "packages": self.packages,
+               "badges": {"workflow": "tuple-ci.yml"}, "ciOwnerTarget": "CiCd"}
+        with patch("registry_sources.GitTree", return_value=self.tree) as tree:
+            check_source(ROOT, row, "a" * 40, [], set())
+            self.assertIn(config, tree.call_args.args[2])
+            self.contents[config] = "{}"
+            for workflow in ("tuple-ci.yml", None):
+                row["badges"]["workflow"] = workflow
+                with self.subTest(workflow=workflow), self.assertRaisesRegex(ValueError, "ci.yml"):
+                    check_source(ROOT, row, "a" * 40, [], set())
+            row["badges"]["workflow"] = "ci.yml"
+            check_source(ROOT, row, "a" * 40, [], set())
+            row.update(ciOwnerTarget="self", badges={"workflow": "builds-ci.yml"})
+            check_source(ROOT, row, "a" * 40, [], set())
+
     def test_docs_source_checks_docs_checker_scripts_against_16_rule_catalog(self):
         self.assertTrue(set(DOCS_CHECKERS).issubset(CATALOG))
         self.assertEqual(len(CATALOG), len(set(CATALOG)))
-        self.assertIn("scripts/verify_published_readmes.py", DOCS_CHECKERS)
-        self.assertIn("scripts/verify_readme_samples.py", DOCS_CHECKERS)
-        self.assertIn("scripts/verify_agent_rules.py", DOCS_CHECKERS)
         rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
         self.assertEqual(len(rules), 16)
         self.assertIn("D-PLANNING", rules)
 
         row = {"name": DOCS, "packages": {"ids": [], "inventorySource": None, "projectReadmes": []}}
-        base_contents = {
-            "README.md": "Root",
-            "scripts/docs_paired_check.py": "D-PLANNING",
-            "scripts/calibrate_planning.py": "D-PLANNING",
-            "scripts/live_link_check.py": "D-LINK",
-            "scripts/verify_published_readmes.py": "D-PACKAGE D-RENDER",
-            "scripts/verify_readme_samples.py": "D-QUICKSTART D-PROMPT D-PACKAGE",
-            "scripts/verify_agent_rules.py": "D-ENFORCEMENT D-IDENTITY D-PROMPT",
-        }
-        for target in (
-            "scripts/docs_paired_check.py",
-            "scripts/verify_published_readmes.py",
-            "scripts/verify_readme_samples.py",
-            "scripts/verify_agent_rules.py",
-        ):
+        base_contents = dict.fromkeys(DOCS_CHECKERS, "D-PLANNING")
+        base_contents["README.md"] = "Root"
+        for target in DOCS_CHECKERS:
             contents = {**base_contents, target: base_contents[target] + " D-BOGUS"}
             tree = GitTree.__new__(GitTree)
             tree.files = set(contents)
@@ -513,6 +526,11 @@ class SourceTests(unittest.TestCase):
             # Preview mode reads the regular contained local file when uncommitted.
             check_rule_references(empty_tree, {"scripts/docs_paired_check.py"}, rules, preview_root=tmp_root)
 
+            # A directory junction redirects resolve() without being a symlink.
+            with patch.object(Path, "resolve", side_effect=[outside, tmp_root]):
+                with self.assertRaisesRegex(ValueError, "unsafe preview path"):
+                    check_rule_references(empty_tree, {"scripts/docs_paired_check.py"}, rules, preview_root=tmp_root)
+
             # Preview mode ALSO catches local edits even when tree already has a clean committed copy.
             committed_tree = GitTree.__new__(GitTree)
             committed_tree.files = {"scripts/docs_paired_check.py"}
@@ -520,6 +538,20 @@ class SourceTests(unittest.TestCase):
             clean_local.write_text("D-PLANNING D-BOGUS", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"scripts/docs_paired_check\.py.*D-BOGUS"):
                 check_rule_references(committed_tree, {"scripts/docs_paired_check.py"}, rules, preview_root=tmp_root)
+
+            # A local correction takes precedence over an invalid committed copy.
+            committed_tree.read = {"scripts/docs_paired_check.py": "D-BOGUS"}.__getitem__
+            clean_local.write_text("D-PLANNING", encoding="utf-8")
+            check_rule_references(committed_tree, committed_tree.files, rules, preview_root=tmp_root)
+            with self.assertRaisesRegex(ValueError, "D-BOGUS"):
+                check_rule_references(committed_tree, committed_tree.files, rules)
+
+            committed_tree.read = {"scripts/docs_paired_check.py": "D-README"}.__getitem__
+            clean_local.unlink()
+            check_rule_references(committed_tree, committed_tree.files, rules, preview_root=tmp_root)
+            clean_local.symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                check_rule_references(committed_tree, committed_tree.files, rules, preview_root=tmp_root)
 
             # Symlinked file or symlinked parent directory is rejected in preview mode.
             sym_file = scripts_dir / "sym.py"

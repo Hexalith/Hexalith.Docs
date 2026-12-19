@@ -11,18 +11,22 @@ import re
 import sys
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from registry_sources import DOCS, EXTERNAL, REGISTRY, GitTree, source_pins
-from validate_registry import ROOT, navigation, relative_file, visible_lines
+from check_output import append_summary
+from markdown_utils import (
+    FencedBlock, INLINE_CODE_RE, PROMPT_PREFIX, VisibleLine, is_prompt, scan_markdown, visible_lines,
+)
+from registry_sources import CI_CONFIG, DOCS, EXTERNAL, REGISTRY, GitTree, cicd_adopted, source_pins
+from validate_registry import ROOT, navigation, relative_file
 
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
-INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 MARKDOWN_LINK_RE = re.compile(r"(?<![\\])(!?)\[([^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*)\]\(([^)\n]+)\)")
 NESTED_IMAGE_RE = re.compile(r"(?<![\\])!\[[^\[\]\n]*\]\(([^)\n]+)\)")
 REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?")
 AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
-HTML_LINK_RE = re.compile(r"<(a|img)\b[^>]*(?:href|src)=[\"']([^\"']+)[\"']", re.IGNORECASE)
-HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
-HTML_ANCHOR_RE = re.compile(r"<a\b[^>]*(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
+ENTITY_RE = re.compile(r"&(?:#[xX][0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]+);")
+HTML_ATTRIBUTES = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
+HTML_TAG_RE = re.compile(rf"<(a|img)\b({HTML_ATTRIBUTES})>", re.I)
+HTML_ATTRIBUTE_RE = re.compile(r"""\s+([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
 WORKFLOW_BADGE_RE = re.compile(
     r"https://github\.com/([\w.-]+/[\w.-]+)/actions/workflows/([^/\s?#()<>]+)/badge\.svg(?:\?[^\s)\]>\"']*)?",
     re.IGNORECASE,
@@ -38,13 +42,6 @@ REF_LINKED_INLINE_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\(([^)\n]+
 INLINE_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\[([^\[\]\n]*)\]\]\(([^)\n]+)\)")
 STANDALONE_IMAGE_RE = re.compile(r"(?<![\\])!\[([^\[\]\n]*)\]\(([^)\n]+)\)")
 REF_STANDALONE_IMAGE_RE = re.compile(r"(?<![\\])!\[([^\[\]\n]*)\]\[([^\[\]\n]*)\]")
-HTML_LINKED_IMG_RE = re.compile(
-    r"<a\b[^>]*\bhref=[\"']([^\"']+)[\"'][^>]*>\s*<img\b([^>]*)>\s*</a>",
-    re.IGNORECASE,
-)
-HTML_IMG_TAG_RE = re.compile(r"<img\b([^>]*)>", re.IGNORECASE)
-HTML_SRC_ATTR_RE = re.compile(r"\bsrc=[\"']([^\"']+)[\"']", re.IGNORECASE)
-HTML_ALT_ATTR_RE = re.compile(r"\balt=[\"']([^\"']*)[\"']", re.IGNORECASE)
 SHIELDS_WORKFLOW_BADGE_RE = re.compile(
     r"^/github/actions/workflow/status/([^/]+)/([^/]+)/([^/?#]+?)(?:\.svg)?$",
     re.IGNORECASE,
@@ -75,10 +72,8 @@ DISALLOWED_BADGE_HOSTS = frozenset({
     "deepsource.io",
     "lgtm.com",
 })
-SONAR_SCAN_STEP_RE = re.compile(r"sonarsource/|sonar-?scanner", re.IGNORECASE)
 DOMAIN_MODULE_RE = re.compile(r"\bdomain\s+modules?\b", re.IGNORECASE)
 BUSINESS_MODULE_RE = re.compile(r"\bbusiness\s+modules?\b", re.IGNORECASE)
-FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
 ASPIRE_RUN_RE = re.compile(r"\baspire\s+run\b", re.IGNORECASE)
 ASPIRE_NEGATION_RE = re.compile(
     r"\b(?:only\s+(?:Hexalith\.)?Platform|never|do\s+not|not\s+use)\b",
@@ -93,20 +88,23 @@ SECRET_MENTION_RE = re.compile(
     re.IGNORECASE,
 )
 SECRET_SAFE_CUE_RE = re.compile(
-    r"(?:hidden\s+prompt|git[- ]?ignored|\.env\.local|never\s+request|without\s+credentials|never\s+print|do\s+not\s+paste|omit\s+[^\n]{0,20}details)",
+    r"hidden\s+prompt|git[- ]?ignored|\.env\.local|without\s+credentials|never\s+print|"
+    r"do\s+not\s+paste|omit\s+[^\n]{0,20}details",
     re.IGNORECASE,
 )
-SECRET_UNSAFE_CHAT_RE = re.compile(
-    r"\b(?:paste|enter|entering|provide|providing|send|sending|share|sharing)\b[^\n]{0,40}\b(?:in\s+chat|into\s+chat)",
+SECRET_ACTION_RE = re.compile(
+    r"\b(?:(?P<request>ask|asking|request|requesting)|paste|enter|entering|provide|providing|send|sending|share|sharing)\b",
     re.IGNORECASE,
 )
 SECRET_NEGATION_PREFIX_RE = re.compile(
-    r"\b(?:never|do\s+not|don['\u2019]t|without|not)\b[^.!?;:\n]{0,20}$",
-    re.IGNORECASE,
+    r"\b(?:never|do\s+not|don['’]t|without|not)\b[^.!?;:]{0,30}$", re.IGNORECASE,
+)
+CONFIRMATION_REQUEST_RE = re.compile(
+    r"\s+(?:(?:in|via) (?:the )?chat,? )?(?:(?:the user|me|them) )?"
+    r"(?:(?:for )?(?:a )?confirmation|(?:to )?confirm|whether)\b", re.I,
 )
 MAX_BADGES = 5
 ALLOWED_SONAR_METRICS = frozenset({"alert_status", "coverage"})
-PROMPT_PREFIX = "You are running a Hexalith quickstart."
 MAX_PROMPT_LINES = 10
 LINE_ANCHOR_RE = re.compile(r"^L(\d+)(?:-L(\d+))?$")
 
@@ -197,12 +195,33 @@ def strip_inline_code(line: str) -> str:
     return INLINE_CODE_RE.sub(" ", line)
 
 
+def decode_entities(text: str) -> str:
+    """Only decode complete references, keeping bare ampersands in filenames."""
+    def decode(match: re.Match[str]) -> str:
+        value = match[0]
+        if value.startswith("&#"):
+            return html.unescape(value)
+        return html.entities.html5.get(value[1:], value)
+
+    return ENTITY_RE.sub(decode, text)
+
+
+def html_tags(line: str):
+    """Consume each quoted value in full, including attribute-like title text."""
+    for tag in HTML_TAG_RE.finditer(line):
+        attrs = {}
+        for match in HTML_ATTRIBUTE_RE.finditer(tag[2]):
+            value = next(value for value in match.groups()[1:] if value is not None)
+            attrs.setdefault(match[1].lower(), decode_entities(value.strip()))
+        yield tag, tag[1].lower(), attrs
+
+
 def clean_link_destination(raw: str) -> str:
     target = raw.strip()
     if target.startswith("<") and ">" in target:
-        return target[1:target.index(">")].strip()
+        return decode_entities(target[1:target.index(">")].strip())
     parts = target.split(None, 1)
-    return parts[0] if parts else ""
+    return decode_entities(parts[0]) if parts else ""
 
 
 def extract_links(markdown: str):
@@ -232,15 +251,17 @@ def extract_links(markdown: str):
         for match in AUTOLINK_RE.finditer(cleaned):
             if any(match.start() < end and match.end() > start for start, end in link_spans):
                 continue
-            yield lineno, match.group(1), False
-        for match in HTML_LINK_RE.finditer(cleaned):
-            yield lineno, match.group(2).strip(), match.group(1).lower() == "img"
+            yield lineno, decode_entities(match.group(1)), False
+        for _, name, attrs in html_tags(cleaned):
+            target = attrs.get("src" if name == "img" else "href")
+            if target:
+                yield lineno, target, name == "img"
 
 
 def slugify_heading(text: str) -> str:
     """Compute a GitHub-compatible heading slug."""
     cleaned = re.sub(r"<[^>]+>", "", text)
-    cleaned = html.unescape(cleaned)
+    cleaned = decode_entities(cleaned)
     cleaned = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", cleaned)
     cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cleaned)
     cleaned = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", cleaned)
@@ -256,15 +277,15 @@ def heading_slugs(markdown: str) -> set[str]:
     """Return all GitHub heading slugs and explicit HTML anchors in Markdown."""
     slugs: set[str] = set()
     counts: dict[str, int] = {}
-    for line in visible_lines(markdown):
-        for anchor in HTML_ANCHOR_RE.finditer(line):
-            value = anchor.group(1).strip().lower()
-            if value:
-                slugs.add(value)
-        match = HEADING_RE.match(line)
-        if not match:
+    for item in scan_markdown(markdown):
+        if isinstance(item, FencedBlock):
             continue
-        base = slugify_heading(match.group(2))
+        for _, name, attrs in html_tags(item.text):
+            if name == "a":
+                slugs.update(attrs[key].lower() for key in ("id", "name") if attrs.get(key))
+        if not item.heading:
+            continue
+        base = slugify_heading(item.heading.title)
         if not base:
             continue
         if base not in counts and base not in slugs:
@@ -303,7 +324,7 @@ def parse_hexalith_file_url(url: str) -> tuple[str, str, str, str, str] | None:
             return None
         ref = parts[3]
         if ref == "refs" and len(parts) >= 6 and parts[4] in ("heads", "tags"):
-            ref = "/".join(parts[3:6])
+            ref = parts[5] if parts[4] == "heads" else "/".join(parts[3:6])
             rel_path = unquote("/".join(parts[6:]))
         else:
             rel_path = unquote("/".join(parts[4:]))
@@ -582,7 +603,7 @@ def load_repo_config(
     """Load committed mode, page profile, and suppressions from a pinned repository tree."""
     default_profile = "hub" if repo_name == DOCS else ("org" if repo_name == ORG_REPO_NAME else "module")
     docs_cfg = ".github/hexalith-docs.json"
-    ci_cfg = ".github/hexalith-ci.json"
+    ci_cfg = CI_CONFIG
 
     if ci_owner_target == "CiCd":
         extra: list[Finding] = []
@@ -717,13 +738,13 @@ def scan_planning_findings(
 def is_badge_image(url: str) -> bool:
     """Return True when url points to a status/metadata badge rather than a diagram or screenshot."""
     parsed = urlsplit(url)
-    if parsed.scheme.lower() not in ("http", "https"):
-        return False
     host = parsed.netloc.lower()
     path_lower = parsed.path.lower()
     if host in ("img.shields.io", "shields.io"):
         return True
-    if host == "sonarcloud.io" and ("/api/project_badges/" in path_lower or "/images/project_badges/" in path_lower):
+    if ("/api/project_badges/" in path_lower or "/images/project_badges/" in path_lower
+            or SHIELDS_WORKFLOW_BADGE_RE.match(path_lower) or SHIELDS_NUGET_BADGE_RE.match(path_lower)
+            or SHIELDS_GITHUB_LICENSE_RE.match(path_lower) or SHIELDS_STATIC_LICENSE_RE.match(path_lower)):
         return True
     if host == "github.com" and "/actions/workflows/" in path_lower and path_lower.endswith("/badge.svg"):
         return True
@@ -822,37 +843,22 @@ def extract_badges(markdown: str) -> list[BadgeOccurrence]:
             if img_url and is_badge_image(img_url):
                 line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, None, match.group(1))))
 
-        for match in HTML_LINKED_IMG_RE.finditer(cleaned):
-            if _overlaps(match.start(), match.end()):
+        anchor_end = None
+        link_url = None
+        for tag, name, attrs in html_tags(cleaned):
+            if _overlaps(tag.start(), tag.end()):
                 continue
-            covered.append((match.start(), match.end()))
-            link_url = html.unescape(match.group(1).strip()) or None
-            attrs = match.group(2)
-            src_m = HTML_SRC_ATTR_RE.search(attrs)
-            alt_m = HTML_ALT_ATTR_RE.search(attrs)
-            if src_m:
-                img_url = html.unescape(src_m.group(1).strip())
-                alt_text = html.unescape(alt_m.group(1)) if alt_m else ""
-                if is_badge_image(img_url):
-                    line_hits.append((
-                        match.start(),
-                        BadgeOccurrence(lineno, img_url, link_url, alt_text),
-                    ))
-
-        for match in HTML_IMG_TAG_RE.finditer(cleaned):
-            if _overlaps(match.start(), match.end()):
+            if name == "a":
+                anchor_end = tag.end()
+                link_url = attrs.get("href") or None
                 continue
-            attrs = match.group(1)
-            src_m = HTML_SRC_ATTR_RE.search(attrs)
-            alt_m = HTML_ALT_ATTR_RE.search(attrs)
-            if src_m:
-                img_url = html.unescape(src_m.group(1).strip())
-                alt_text = html.unescape(alt_m.group(1)) if alt_m else ""
-                if is_badge_image(img_url):
-                    line_hits.append((
-                        match.start(),
-                        BadgeOccurrence(lineno, img_url, None, alt_text),
-                    ))
+            img_url = attrs.get("src")
+            if img_url and is_badge_image(img_url):
+                linked = (anchor_end is not None and not cleaned[anchor_end:tag.start()].strip()
+                          and cleaned[tag.end():].lstrip().lower().startswith("</a>"))
+                line_hits.append((tag.start(), BadgeOccurrence(
+                    lineno, img_url, link_url if linked else None, attrs.get("alt", ""),
+                )))
 
         line_hits.sort(key=lambda item: item[0])
         badges.extend(occ for _, occ in line_hits)
@@ -1047,16 +1053,74 @@ def workflow_runs_on_default_branch_push(yaml_text: str, default_branch: str = "
     return True
 
 
+SONAR_ACTION_RE = re.compile(
+    r"sonarsource/(?:sonarcloud-github-action|sonarqube-scan-action)@[^\s]+", re.I
+)
+SONAR_COMMAND_RE = re.compile(
+    r"(?:dotnet\s+sonar-?scanner\s+(?:begin|end)|sonar-?scanner)(?:\s|$)", re.I
+)
+
+
+def _is_sonar_command(command: str) -> bool:
+    return bool(SONAR_COMMAND_RE.match(command) and not re.search(
+        r"\s(?:--?(?:version|help|v|h)|/\?)(?:\s|$)", command, re.I))
+
+
+def _has_sonar_step(workflow: str) -> bool:
+    """Recognize only direct uses/run fields of jobs.<job>.steps list entries."""
+    parents: list[tuple[int, str]] = []
+    step_indent = field_indent = run_indent = None
+    for raw in workflow.lstrip("\ufeff").splitlines():
+        line = _strip_yaml_comment(raw).rstrip()
+        if not line:
+            continue
+        indent = len(line) - len(line.lstrip())
+        text = line.strip()
+        if run_indent is not None:
+            if indent > run_indent:
+                if _is_sonar_command(text):
+                    return True
+                continue
+            run_indent = None
+
+        # A YAML sequence may start at the same indentation as its key.
+        while parents and indent <= parents[-1][0]:
+            if parents[-1] == (indent, "steps") and text.startswith("- "):
+                break
+            parents.pop()
+        if len(parents) != 3 or parents[0] != (0, "jobs") or parents[2][1] != "steps":
+            step_indent = field_indent = None
+            key, sep, value = text.partition(":")
+            if sep and (not value or value.strip().startswith(("|", ">"))):
+                parents.append((indent, key.strip("'\"")))
+            continue
+
+        if text.startswith("- ") and step_indent in (None, indent):
+            step_indent = indent
+            text = text[1:].lstrip()
+            field_indent = len(line) - len(text)
+        elif indent != field_indent:
+            continue  # Ignore nested env, with and descriptive block scalars.
+
+        key, _, value = text.partition(":")
+        value = value.strip().strip("'\"")
+        if key == "uses" and SONAR_ACTION_RE.fullmatch(value):
+            return True
+        if key == "run":
+            if value.startswith(("|", ">")):
+                run_indent = field_indent
+            elif _is_sonar_command(value):
+                return True
+    return False
+
+
 def has_admitted_sonar_workflow(tree: GitTree) -> bool:
-    """Return True if any .github/workflows/*.yml|*.yaml contains an admitted Sonar scan step."""
+    """Require a scan and default-branch push trigger in the same workflow."""
     for path in sorted(tree.files):
         if PurePosixPath(path).parent != PurePosixPath(".github/workflows") or not path.endswith((".yml", ".yaml")):
             continue
-        active_lines = "\n".join(
-            line for line in tree.read(path).splitlines()
-            if not line.lstrip().startswith("#")
-        )
-        if SONAR_SCAN_STEP_RE.search(active_lines):
+        workflow = tree.read(path)
+        if workflow_runs_on_default_branch_push(workflow) and _has_sonar_step(workflow):
             return True
     return False
 
@@ -1094,7 +1158,7 @@ def _nuget_link_matches(link_url: str, package_id: str) -> bool:
 
 def _license_link_matches(link_url: str, repo_name: str, license_file: str) -> bool:
     hex_link = parse_hexalith_file_url(link_url)
-    if hex_link is not None:
+    if hex_link is not None and urlsplit(link_url).scheme == "https":
         target_repo, kind, ref, rel_path, _ = hex_link
         return (
             target_repo.casefold() == repo_name.casefold()
@@ -1102,11 +1166,7 @@ def _license_link_matches(link_url: str, repo_name: str, license_file: str) -> b
             and ref == "main"
             and rel_path.strip("/") == license_file
         )
-    if "://" in link_url:
-        return False
-    base_part = link_url.split("#", 1)[0].split("?", 1)[0]
-    resolved = resolve_relative_path("README.md", base_part)
-    return resolved == license_file
+    return False
 
 
 def check_badges(
@@ -1121,7 +1181,7 @@ def check_badges(
     configured_workflow = badges_cfg.get("workflow")
     configured_license = badges_cfg.get("licenseFile")
     configured_sonar = badges_cfg.get("sonarKey")
-    ci_owner_target = row.get("ciOwnerTarget")
+    managed = cicd_adopted(row, tree)
     package_ids = set(row["packages"]["ids"])
     expected_repo_slug = f"Hexalith/{repo_name}".casefold()
     workflow_files = {
@@ -1148,6 +1208,11 @@ def check_badges(
         host = parsed.netloc.lower()
         qs = parse_qs(parsed.query, keep_blank_values=True)
 
+        if parsed.scheme != "https":
+            findings.append(Finding(repo_name, "README.md", badge.line, "D-BADGE", "fail",
+                                    "Use HTTPS for badge images."))
+            continue
+
         # 1. GitHub Actions CI workflow badge (badge.svg or img.shields.io/github/actions/workflow/status/...).
         wf_repo: str | None = None
         wf_name: str | None = None
@@ -1155,7 +1220,7 @@ def check_badges(
         if gh_wf_match:
             wf_repo = gh_wf_match.group(1)
             wf_name = unquote(gh_wf_match.group(2))
-        elif host in ("img.shields.io", "shields.io"):
+        elif host == "img.shields.io":
             sh_wf_match = SHIELDS_WORKFLOW_BADGE_RE.match(parsed.path)
             if sh_wf_match:
                 wf_repo = f"{unquote(sh_wf_match.group(1))}/{unquote(sh_wf_match.group(2))}"
@@ -1184,7 +1249,7 @@ def check_badges(
                     hint="Target the default branch (main) in the CI workflow badge.",
                     checked_page=True,
                 ))
-            elif ci_owner_target == "CiCd" and wf_name != "ci.yml":
+            elif managed and wf_name != "ci.yml":
                 findings.append(Finding(
                     repository=repo_name,
                     file="README.md",
@@ -1214,7 +1279,7 @@ def check_badges(
                     hint="Target a CI workflow that runs on default-branch push events.",
                     checked_page=True,
                 ))
-            elif badge.link_url and not _ci_link_matches(badge.link_url, repo_name, wf_name):
+            elif not badge.link_url or not _ci_link_matches(badge.link_url, repo_name, wf_name):
                 findings.append(Finding(
                     repository=repo_name,
                     file="README.md",
@@ -1227,7 +1292,7 @@ def check_badges(
             continue
 
         # 2. NuGet badge (img.shields.io/nuget/v/<pkg> only; reject vpre/dt/prereleases).
-        if host in ("img.shields.io", "shields.io"):
+        if host == "img.shields.io":
             nuget_match = SHIELDS_NUGET_BADGE_RE.match(parsed.path)
             if nuget_match:
                 nuget_kind = nuget_match.group(1).lower()
@@ -1253,7 +1318,7 @@ def check_badges(
                         hint="Target a package ID from this repository's registry inventory in the NuGet badge.",
                         checked_page=True,
                     ))
-                elif badge.link_url and not _nuget_link_matches(badge.link_url, pkg_id):
+                elif not badge.link_url or not _nuget_link_matches(badge.link_url, pkg_id):
                     findings.append(Finding(
                         repository=repo_name,
                         file="README.md",
@@ -1292,7 +1357,7 @@ def check_badges(
                         hint="Remove the license badge until the repository provides its configured license file.",
                         checked_page=True,
                     ))
-                elif badge.link_url and not _license_link_matches(badge.link_url, repo_name, str(configured_license)):
+                elif not badge.link_url or not _license_link_matches(badge.link_url, repo_name, str(configured_license)):
                     findings.append(Finding(
                         repository=repo_name,
                         file="README.md",
@@ -1350,7 +1415,7 @@ def check_badges(
                     hint="Remove SonarQube Cloud badges until a repository workflow runs admitted SonarQube Cloud analysis.",
                     checked_page=True,
                 ))
-            elif badge.link_url and not _sonar_link_matches(badge.link_url, str(configured_sonar)):
+            elif not badge.link_url or not _sonar_link_matches(badge.link_url, str(configured_sonar)):
                 findings.append(Finding(
                     repository=repo_name,
                     file="README.md",
@@ -1386,43 +1451,66 @@ def check_vocabulary(
     """Report unmapped 'domain module' phrasing on checked pages (D-IDENTITY)."""
     paragraphs: list[list[tuple[int, str]]] = []
     current: list[tuple[int, str]] = []
-    for lineno, line in enumerate(visible_lines(markdown), 1):
-        if not line.strip() or line.startswith(("    ", "\t")):
-            if current:
-                paragraphs.append(current)
-                current = []
-            continue
-        current.append((lineno, line))
+    for item in scan_markdown(markdown):
+        line = item.text if isinstance(item, VisibleLine) else ""
+        hidden = not line.strip() or line.startswith(("    ", "\t"))
+        heading = isinstance(item, VisibleLine) and item.heading
+        if current and (hidden or heading or re.match(r"^ {0,3}(?:[-+*]|\d+[.)])\s", line)):
+            paragraphs.append(current)
+            current = []
+        if heading:
+            paragraphs.append([(item.line, line)])
+        elif not hidden:
+            current.append((item.line, line))
     if current:
         paragraphs.append(current)
 
-    for para in paragraphs:
-        joined = " ".join(text for _, text in para)
-        if BUSINESS_MODULE_RE.search(joined) and DOMAIN_MODULE_RE.search(joined):
-            return []
-
     findings: list[Finding] = []
     for para in paragraphs:
-        for lineno, text in para:
-            if DOMAIN_MODULE_RE.search(text):
-                findings.append(Finding(
-                    repository=repo_name,
-                    file=file_path,
-                    line=lineno,
-                    rule="D-IDENTITY",
-                    level="report",
-                    hint="Use 'business module' in public docs or pair 'domain module' with a 'business module' mapping.",
-                    checked_page=checked_page,
-                ))
+        joined = "\n".join(text for _, text in para)
+        if BUSINESS_MODULE_RE.search(joined):
+            continue
+        # Wrapped phrases belong to the line where the first word occurs.
+        reported = set()
+        for match in DOMAIN_MODULE_RE.finditer(joined):
+            lineno = para[joined.count("\n", 0, match.start())][0]
+            if lineno in reported:
+                continue
+            reported.add(lineno)
+            findings.append(Finding(
+                repository=repo_name,
+                file=file_path,
+                line=lineno,
+                rule="D-IDENTITY",
+                level="report",
+                hint="Use 'business module' in public docs or pair 'domain module' with a 'business module' mapping.",
+                checked_page=checked_page,
+            ))
     return findings
 
 
-def _has_unsafe_chat_secret(content: str) -> bool:
-    for line in content.splitlines():
-        for match in SECRET_UNSAFE_CHAT_RE.finditer(line):
-            prefix = line[:match.start()]
-            if not SECRET_NEGATION_PREFIX_RE.search(prefix):
+def _has_unsafe_secret_instruction(content: str) -> bool:
+    """Check wrapped clauses independently so a safe cue cannot excuse a chat request."""
+    safe_storage = SECRET_SAFE_CUE_RE.search(content)
+    for clause in re.split(r"[!?;]|\.(?=\s|$)|\n\s*\n|\bbut\b", content, flags=re.I):
+        clause = " ".join(clause.split())
+        mentions_secret = SECRET_MENTION_RE.search(clause)
+        chat = re.search(r"\b(?:in|into|via) (?:the )?chat\b", clause, re.I)
+        exempt = False
+        for match in SECRET_ACTION_RE.finditer(clause):
+            if SECRET_NEGATION_PREFIX_RE.search(clause[:match.start()]):
+                exempt = True
+                continue
+            if match["request"]:
+                if CONFIRMATION_REQUEST_RE.match(clause[match.end():]):
+                    exempt = True
+                    continue
+                if not mentions_secret and not re.search(r"\b(?:values?|keys?|them|it)\b", clause, re.I):
+                    continue
+            if chat:
                 return True
+        if mentions_secret and not safe_storage and not exempt:
+            return True
     return False
 
 
@@ -1436,172 +1524,42 @@ def check_prompts_and_run_it(
     """Check quickstart prompt fences and Run it sections on checked pages (D-PROMPT, D-QUICKSTART)."""
     findings: list[Finding] = []
     fail_level = "fail" if checked_page else "report"
-    lines = markdown.replace("\r\n", "\n").splitlines()
 
-    fence_char: str | None = None
-    fence_len = 0
-    fence_open_line = 0
-    fence_lang = ""
-    fence_buf: list[str] = []
-    fence_heading = ""
-    fence_in_run_it = False
-    fence_in_quickstart = False
-    fence_prev_prose = ""
+    def add(line: int, rule: str, hint: str, level: str = fail_level) -> None:
+        findings.append(Finding(repo_name, file_path, line, rule, level, hint, checked_page))
 
-    current_heading_title = ""
-    run_it_level: int | None = None
-    quickstart_level: int | None = None
-    last_prose_line = ""
-
-    for lineno, line in enumerate(lines, 1):
-        if fence_char is not None:
-            if re.fullmatch(rf" {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*", line):
-                content = "\n".join(fence_buf)
-                content_lines = content.splitlines()
-                first_non_empty = next((ln.strip() for ln in content_lines if ln.strip()), "")
-                starts_with_prefix = first_non_empty.startswith(PROMPT_PREFIX)
-
-                run_it_aspire_flagged = False
-                if repo_name != "Hexalith.Platform" and fence_in_run_it and ASPIRE_RUN_RE.search(content):
-                    findings.append(Finding(
-                        repository=repo_name,
-                        file=file_path,
-                        line=fence_open_line,
-                        rule="D-QUICKSTART",
-                        level=fail_level,
-                        hint="Use the pinned hexalith-module command in module Run it blocks; only Hexalith.Platform runs aspire run.",
-                        checked_page=checked_page,
-                    ))
-                    run_it_aspire_flagged = True
-
-                is_prompt_fence = starts_with_prefix
-                if not is_prompt_fence and fence_lang in ("", "text", "prompt", "md", "markdown"):
-                    if "prompt" in fence_heading.casefold():
-                        is_prompt_fence = True
-                    elif fence_in_quickstart and (
-                        re.search(r"\bprompt\b", fence_prev_prose, re.IGNORECASE)
-                        or PROMPT_PREFIX in content
-                        or re.search(r"\bstop at the first failed step\b", content, re.IGNORECASE)
-                        or first_non_empty.startswith("You are running ")
-                    ):
-                        is_prompt_fence = True
-
-                if is_prompt_fence:
-                    if first_non_empty != PROMPT_PREFIX:
-                        findings.append(Finding(
-                            repository=repo_name,
-                            file=file_path,
-                            line=fence_open_line,
-                            rule="D-PROMPT",
-                            level=fail_level,
-                            hint="Begin every quickstart prompt with 'You are running a Hexalith quickstart.'.",
-                            checked_page=checked_page,
-                        ))
-                    effective_lines = content.rstrip().splitlines()
-                    if len(effective_lines) > MAX_PROMPT_LINES:
-                        findings.append(Finding(
-                            repository=repo_name,
-                            file=file_path,
-                            line=fence_open_line,
-                            rule="D-PROMPT",
-                            level=fail_level,
-                            hint="Shorten the quickstart prompt to at most 10 lines by simplifying the setup command.",
-                            checked_page=checked_page,
-                        ))
-                    if (
-                        repo_name != "Hexalith.Platform"
-                        and not run_it_aspire_flagged
-                        and ASPIRE_RUN_RE.search(content)
-                    ):
-                        findings.append(Finding(
-                            repository=repo_name,
-                            file=file_path,
-                            line=fence_open_line,
-                            rule="D-QUICKSTART",
-                            level=fail_level,
-                            hint="Replace aspire run with the pinned hexalith-module command; only Hexalith.Platform runs aspire run.",
-                            checked_page=checked_page,
-                        ))
-                    if not CONFINEMENT_CUE_RE.search(content):
-                        findings.append(Finding(
-                            repository=repo_name,
-                            file=file_path,
-                            line=fence_open_line,
-                            rule="D-PROMPT",
-                            level="report",
-                            hint="Add a confinement cue limiting prompt changes to the clone, workspace, or container.",
-                            checked_page=checked_page,
-                        ))
-                    if _has_unsafe_chat_secret(content) or (
-                        SECRET_MENTION_RE.search(content) and not SECRET_SAFE_CUE_RE.search(content)
-                    ):
-                        findings.append(Finding(
-                            repository=repo_name,
-                            file=file_path,
-                            line=fence_open_line,
-                            rule="D-PROMPT",
-                            level="report",
-                            hint="Direct readers to enter secrets in a hidden prompt or Git-ignored file without requesting values in chat.",
-                            checked_page=checked_page,
-                        ))
-
-                fence_char = None
-                fence_len = 0
-                fence_buf = []
-            else:
-                fence_buf.append(line)
+    for item in scan_markdown(markdown):
+        in_run_it = "run it" in item.sections
+        if isinstance(item, VisibleLine):
+            if (in_run_it and not item.heading and repo_name != "Hexalith.Platform"
+                    and ASPIRE_RUN_RE.search(item.text) and not ASPIRE_NEGATION_RE.search(item.text)):
+                add(item.line, "D-QUICKSTART",
+                    "Replace aspire run with the pinned hexalith-module command outside Hexalith.Platform.")
             continue
 
-        opening = FENCE_OPEN_RE.match(line)
-        if opening:
-            fence_char = opening.group(1)[0]
-            fence_len = len(opening.group(1))
-            fence_open_line = lineno
-            info = opening.group(2).strip()
-            fence_lang = info.split()[0].lower() if info else ""
-            fence_buf = []
-            fence_heading = current_heading_title
-            fence_in_run_it = run_it_level is not None
-            fence_in_quickstart = quickstart_level is not None
-            fence_prev_prose = last_prose_line
-            last_prose_line = ""
-            continue
+        if not item.closed:
+            add(item.line, "D-RENDER", "Close the code fence before the end of the page.")
 
-        heading_match = HEADING_RE.match(line)
-        if heading_match:
-            level = len(heading_match.group(1))
-            title = heading_match.group(2).strip()
-            norm_title = re.sub(r"\s+", " ", title).casefold()
-            if run_it_level is not None and level <= run_it_level:
-                run_it_level = None
-            if quickstart_level is not None and level <= quickstart_level:
-                quickstart_level = None
-            if norm_title == "run it":
-                run_it_level = level
-            if norm_title == "quickstart":
-                quickstart_level = level
-            current_heading_title = title
-            last_prose_line = ""
+        prompt = is_prompt(item)
+        content = item.content
+        if (in_run_it or prompt) and repo_name != "Hexalith.Platform" and ASPIRE_RUN_RE.search(content):
+            add(item.line, "D-QUICKSTART",
+                "Replace aspire run with the pinned hexalith-module command outside Hexalith.Platform.")
+        if not prompt:
             continue
-
-        stripped = line.strip()
-        if stripped:
-            last_prose_line = stripped
-            if (
-                repo_name != "Hexalith.Platform"
-                and run_it_level is not None
-                and ASPIRE_RUN_RE.search(stripped)
-                and not ASPIRE_NEGATION_RE.search(stripped)
-            ):
-                findings.append(Finding(
-                    repository=repo_name,
-                    file=file_path,
-                    line=lineno,
-                    rule="D-QUICKSTART",
-                    level=fail_level,
-                    hint="Use the pinned hexalith-module command in module Run it blocks; only Hexalith.Platform runs aspire run.",
-                    checked_page=checked_page,
-                ))
+        if item.language != "text":
+            add(item.line, "D-PROMPT", "Use a text fence for each quickstart prompt.")
+        if item.first_nonempty != PROMPT_PREFIX:
+            add(item.line, "D-PROMPT", f"Begin every quickstart prompt with '{PROMPT_PREFIX}'.")
+        if len(content.rstrip().splitlines()) > MAX_PROMPT_LINES:
+            add(item.line, "D-PROMPT", "Shorten the quickstart prompt to at most 10 lines by simplifying the setup command.")
+        if not CONFINEMENT_CUE_RE.search(content):
+            add(item.line, "D-PROMPT",
+                "Add a confinement cue limiting prompt changes to the clone, workspace, or container.", "report")
+        if _has_unsafe_secret_instruction(content):
+            add(item.line, "D-PROMPT",
+                "Direct readers to enter secrets in a hidden prompt or Git-ignored file without requesting values in chat.",
+                "report")
 
     return findings
 
@@ -1613,6 +1571,17 @@ def check_registry_rules(
 ) -> list[Finding]:
     """Check registry-backed D-README, D-IDENTITY, D-QUICKSTART, D-PACKAGE, and D-BADGE rules."""
     findings: list[Finding] = []
+    if ".github/README.md" in tree.files:
+        findings.append(Finding(
+            repository=repo_name,
+            file=".github/README.md",
+            line=1,
+            rule="D-README",
+            level="fail",
+            hint="Remove .github/README.md so GitHub displays the repository root README.md.",
+            checked_page=True,
+        ))
+
     if "README.md" not in tree.files:
         findings.append(Finding(
             repository=repo_name,
@@ -1624,17 +1593,6 @@ def check_registry_rules(
             checked_page=True,
         ))
         return findings
-
-    if ".github/README.md" in tree.files:
-        findings.append(Finding(
-            repository=repo_name,
-            file=".github/README.md",
-            line=1,
-            rule="D-README",
-            level="report",
-            hint="Remove .github/README.md so GitHub displays the repository root README.md.",
-            checked_page=False,
-        ))
 
     readme_text = tree.read("README.md")
     visible_readme = "\n".join(visible_lines(readme_text))
@@ -1703,7 +1661,7 @@ def check_registry_rules(
     if package_ids:
         missing_ids = [
             pkg for pkg in package_ids
-            if not re.search(rf"(?<![A-Za-z0-9._-]){re.escape(pkg)}(?![A-Za-z0-9._-])", visible_readme)
+            if not re.search(rf"(?<![A-Za-z0-9._-]){re.escape(pkg)}(?![A-Za-z0-9_-]|\.[A-Za-z0-9._-])", visible_readme)
         ]
         if missing_ids:
             findings.append(Finding(
@@ -1967,6 +1925,7 @@ def check_repository(
     row: dict[str, object],
     *,
     tree: GitTree | None = None,
+    mode: str = "warn",
 ) -> tuple[list[Finding], int, RepoConfig]:
     """Run paired checks on one repository and return (unsuppressed_findings, suppressed_count, config)."""
     repo_name = str(row["name"])
@@ -1977,20 +1936,19 @@ def check_repository(
 
     config = load_repo_config(tree, repo_name, ci_owner_target=row.get("ciOwnerTarget"))
     raw_findings: list[Finding] = list(config.findings)
+    if mode == "config" and config.mode == "off":
+        return raw_findings, 0, config
     raw_findings.extend(check_registry_rules(repo_name, row, tree))
 
     checked_pages, other_docs = checked_and_other_pages(tree, repo_name, config.profile)
-    for page in sorted(checked_pages):
+    for page in sorted(checked_pages) + sorted(other_docs):
         content = tree.read(page)
-        raw_findings.extend(scan_planning_findings(repo_name, page, content, checked_page=True))
-        raw_findings.extend(check_links_in_file(resolver, repo_name, tree, page, content, checked_page=True))
-        raw_findings.extend(check_vocabulary(repo_name, page, content, checked_page=True))
-        raw_findings.extend(check_prompts_and_run_it(repo_name, page, content, checked_page=True))
-
-    for page in sorted(other_docs):
-        content = tree.read(page)
-        raw_findings.extend(scan_planning_findings(repo_name, page, content, checked_page=False))
-        raw_findings.extend(check_links_in_file(resolver, repo_name, tree, page, content, checked_page=False))
+        checked = page in checked_pages
+        raw_findings.extend(scan_planning_findings(repo_name, page, content, checked_page=checked))
+        raw_findings.extend(check_links_in_file(resolver, repo_name, tree, page, content, checked_page=checked))
+        if checked:
+            raw_findings.extend(check_vocabulary(repo_name, page, content, checked_page=True))
+        raw_findings.extend(check_prompts_and_run_it(repo_name, page, content, checked_page=checked))
 
     unsuppressed, suppressed_count = apply_suppressions(raw_findings, config.suppressions)
     return unsuppressed, suppressed_count, config
@@ -2029,7 +1987,7 @@ def run_paired_check(
 
     active_pins = pins if pins is not None else source_pins(root)
     rows_by_name = {row["name"]: row for row in registry["modules"]}
-    selected = repos if repos else sorted(rows_by_name)
+    selected = list(dict.fromkeys(repos)) if repos else sorted(rows_by_name)
     unknown = [name for name in selected if name not in rows_by_name]
     if unknown:
         raise ValueError(f"unknown repository in registry: {', '.join(unknown)}")
@@ -2047,7 +2005,7 @@ def run_paired_check(
     repo_modes: dict[str, str] = {}
     for name in selected:
         provided_tree = trees.get(name) if trees else None
-        findings, suppressed, config = check_repository(resolver, rows_by_name[name], tree=provided_tree)
+        findings, suppressed, config = check_repository(resolver, rows_by_name[name], tree=provided_tree, mode=mode)
         all_findings.extend(findings)
         total_suppressed += suppressed
         repo_modes[name] = config.mode
@@ -2065,12 +2023,8 @@ def format_summary_line(findings: list[Finding], suppressed: int, mode: str) -> 
 
 
 def write_summary(summary_path: Path, findings: list[Finding], suppressed: int, mode: str) -> None:
-    records = [json.dumps(f.to_record(), ensure_ascii=True) for f in findings]
-    headline = format_summary_line(findings, suppressed, mode)
-    with summary_path.open("a", encoding="utf-8") as stream:
-        print(f"### {headline}\n", file=stream)
-        if records:
-            print("<pre>" + html.escape("\n".join(records)) + "</pre>", file=stream)
+    append_summary(summary_path, format_summary_line(findings, suppressed, mode),
+                   (f.to_record() for f in findings))
 
 
 def main(argv: list[str] | None = None) -> int:

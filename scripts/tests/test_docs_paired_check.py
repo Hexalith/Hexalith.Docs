@@ -12,7 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from docs_paired_check import (
     Finding,
     TreeResolver,
+    check_badges,
+    check_links_in_file,
     check_prompts_and_run_it,
+    check_registry_rules,
+    checked_and_other_pages,
     check_vocabulary,
     extract_badges,
     extract_links,
@@ -24,8 +28,9 @@ from docs_paired_check import (
     should_fail,
     slugify_heading,
     workflow_runs_on_default_branch_push,
+    write_summary,
 )
-from registry_sources import DOCS, GitTree
+from registry_sources import DOCS, GitTree, source_pins
 from validate_registry import ROOT
 
 
@@ -561,8 +566,8 @@ class DocsPairedCheckTests(unittest.TestCase):
             ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: over_and_disallowed_tree}
         )
         badge_findings = [f for f in findings if f.rule == "D-BADGE"]
-        # 5 disallowed badges + 1 over-limit on badge #6 = 6 D-BADGE fail findings.
-        self.assertEqual(len(badge_findings), 6)
+        # Five disallowed badges, one over the limit and one missing a link.
+        self.assertEqual(len(badge_findings), 7)
         self.assertTrue(all(f.level == "fail" for f in badge_findings))
         self.assertTrue(any("at most five" in f.hint for f in badge_findings))
 
@@ -594,7 +599,7 @@ class DocsPairedCheckTests(unittest.TestCase):
                 "(https://github.com/Hexalith/Hexalith.Sample/actions/workflows/ci.yml)\n"
                 "[![NuGet](https://img.shields.io/nuget/v/Hexalith.Sample)]"
                 "(https://www.nuget.org/packages/Hexalith.Sample)\n"
-                "[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)\n\n"
+                "[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Hexalith/Hexalith.Sample/blob/main/LICENSE)\n\n"
                 "## Quickstart\n\n"
                 "### Start here\n\n"
                 "Uses `Hexalith.Sample`.\n"
@@ -666,8 +671,10 @@ class DocsPairedCheckTests(unittest.TestCase):
             "README.md": (
                 "# Hexalith.Sample\n\n"
                 "Sample module description.\n\n"
-                f"![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)\n"
-                f"![Cov](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=coverage)\n\n"
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/summary/new_code?id={sonar_key})\n"
+                f"[![Cov](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=coverage)]"
+                f"(https://sonarcloud.io/summary/new_code?id={sonar_key})\n\n"
                 "## Quickstart\n\n"
                 "### Start here\n"
             ),
@@ -861,6 +868,408 @@ class DocsPairedCheckTests(unittest.TestCase):
         self.assertIn("GitHub Actions workflow page", hints)
         self.assertIn("https://sonarcloud.io", hints)
         self.assertIn("disallowed badge", hints)
+
+
+    def test_badges_require_https_trusted_sources_and_real_destinations(self):
+        repo = "Hexalith.Sample"
+        row = make_row(repo, package_ids=[repo])
+        tree = make_tree({"LICENSE": "MIT", ".github/workflows/ci.yml": "on: push"})
+        github = f"https://github.com/Hexalith/{repo}"
+        shields = "https://img.shields.io"
+        image = f"{shields}/github/license/Hexalith/{repo}"
+        url = f"{github}/blob/main/LICENSE"
+        for source, target in (
+            (image.replace("https:", "http:"), url),
+            (image.replace("img.shields.io", "shields.io"), url),
+            (image.replace("img.shields.io", "untrusted.invalid"), url),
+            (image, url.replace("https:", "http:")),
+            (image, "LICENSE"), (image, None),
+            (f"https://shields.io/github/actions/workflow/status/Hexalith/{repo}/ci.yml",
+             f"{github}/actions/workflows/ci.yml"),
+            (f"{shields}/nuget/v/{repo}", None),
+            (f"{github}/actions/workflows/ci.yml/badge.svg", None),
+            (f"{github}/actions/workflows/ci.yml/badge.svg", "https://example.com/actions"),
+            (f"{shields}/nuget/v/{repo}", f"http://nuget.org/packages/{repo}"),
+        ):
+            with self.subTest(source=source, target=target):
+                badge = f"![Badge]({source})"
+                text = f"[{badge}]({target})" if target else badge
+                findings = check_badges(repo, row, tree, text)
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")])
+        self.assertTrue(check_badges(repo, row, tree, f'<a data-href="{url}"><img src="{image}"></a>'))
+        self.assertEqual(extract_badges(f'<img data-src="{image}">'), [])
+
+    def test_registered_workflows_at_different_adoption_stages(self):
+        rows = json.loads((ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))["modules"]
+        for repo, workflow in (("Hexalith.Platform", "tuple-ci.yml"), ("Hexalith.Builds", "builds-ci.yml"),
+                               ("Hexalith.Commons", "ci.yml")):
+            row = next(r for r in rows if r["name"] == repo)
+            files = {f".github/workflows/{workflow}": "on: push"}
+            if repo != "Hexalith.Platform":
+                files[".github/hexalith-ci.json"] = "{}"
+            url = f"https://github.com/Hexalith/{repo}/actions/workflows/{workflow}"
+            badge = f"[![CI]({url}/badge.svg)]({url})"
+            with self.subTest(repo=repo):
+                self.assertEqual(check_badges(repo, row, make_tree(files), badge), [])
+                if repo == "Hexalith.Platform":
+                    files[".github/hexalith-ci.json"] = "{}"
+                    self.assertTrue(check_badges(repo, row, make_tree(files), badge))
+
+    def test_sonar_admission_requires_a_scan_step_in_the_push_workflow(self):
+        repo = "Hexalith.Sample"
+        row = make_row(repo, sonar_key="Key")
+        badge = ("[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Key&metric=coverage)]"
+                 "(https://sonarcloud.io/summary/new_code?id=Key)")
+        action = "uses: SonarSource/sonarqube-scan-action@v3"
+        for trigger, step in (
+            ("push", f"run: echo done # {action}"),
+            ("push", "# run: dotnet sonarscanner begin"),
+            ("push", "name: sonar-scanner"),
+            ("push", "run: sonar-scanner --version"),
+            ("push", "run: |\n          dotnet sonarscanner --help"),
+            ("push", "env:\n          run: sonar-scanner"),
+            ("push", f"env:\n          {action}"),
+            ("push", "name: |\n          run: sonar-scanner"),
+            ("push", f"name: >\n          {action}"),
+            ("push", 'run: echo "sonar-scanner"'),
+            ("pull_request", action),
+            ("{push: {branches: [develop]}}", "run: sonar-scanner"),
+        ):
+            with self.subTest(trigger=trigger, step=step):
+                tree = make_tree({
+                    ".github/workflows/ci.yml": "on: push\n",
+                    ".github/workflows/scan.yaml": f"on: {trigger}\njobs:\n  scan:\n    steps:\n      - {step}\n",
+                })
+                self.assertFalse(has_admitted_sonar_workflow(tree))
+                self.assertEqual([f.rule for f in check_badges(repo, row, tree, badge)], ["D-BADGE"])
+        for body in ("env:\n  run: sonar-scanner", f"jobs:\n  scan:\n    env:\n      {action}",
+                     "jobs:\n  scan:\n    name: |\n      run: sonar-scanner"):
+            tree = make_tree({".github/workflows/scan.yaml": "on: push\n" + body})
+            self.assertFalse(has_admitted_sonar_workflow(tree))
+        for step in (action, f"name: Scan\n        {action}", "run: |\n          dotnet sonarscanner begin",
+                     "name: Scan\n        run: |\n          echo starting\n          sonar-scanner"):
+            tree = make_tree({".github/workflows/scan.yaml": f"on: push\njobs:\n  scan:\n    steps:\n      - {step}\n"})
+            self.assertEqual(check_badges(repo, row, tree, badge), [])
+            standalone = "![Coverage](https://sonarcloud.io/api/project_badges/measure?project=Key&metric=coverage)"
+            self.assertTrue(check_badges(repo, row, tree, standalone))
+
+    def test_checked_pages_and_visibility_of_hidden_links(self):
+        files = {
+            "README.md": (
+                "[Guide](docs/a.md#part)\n"
+                "[Guide](https://github.com/Hexalith/Hexalith.Sample/blob/refs/heads/main/docs/b.md)\n"
+                "![Image](docs/c.md)\n<!--\n[Hidden](docs/c.md)\n-->\n"
+                "[Other](https://github.com/Hexalith/Other/blob/main/docs/c.md)\n"
+            ),
+            "src/A/A.csproj": "", "src/A/README.md": "", "src/no-project/README.md": "",
+            "tests/B/B.csproj": "", "tests/B/README.md": "",
+            "docs/a.md": "[Next](c.md)", "docs/b.md": "", "docs/c.md": "",
+            "docs/overview.md": "[Extra](extra.md)", "docs/extra.md": "", "docs/other.txt": "",
+        }
+        checked = {"README.md", "src/A/README.md", "docs/a.md", "docs/b.md"}
+        other = {"docs/overview.md", "docs/extra.md", "docs/c.md"}
+        tree = make_tree(files)
+        self.assertEqual(checked_and_other_pages(tree, "Hexalith.Sample"), (checked, other))
+        self.assertEqual(checked_and_other_pages(tree, "Hexalith.Sample", "hub"),
+                         (checked | {"docs/extra.md"}, other - {"docs/extra.md"}))
+
+    def test_registry_readme_and_project_readme_failures(self):
+        repo = "Hexalith.Sample"
+        row = make_row(repo)
+        findings = check_registry_rules(repo, row, make_tree({}))
+        self.assertEqual([(f.file, f.rule, f.level) for f in findings], [("README.md", "D-README", "fail")])
+        readme = "Sample module description.\n## Quickstart\n### Start here\n"
+        tree = make_tree({"README.md": readme, ".github/README.md": "Shadow"})
+        findings = check_registry_rules(repo, row, tree)
+        self.assertEqual([(f.file, f.rule) for f in findings], [(".github/README.md", "D-README")])
+        self.assertTrue(should_fail(findings, "fail"))
+        project = "src/Sample/README.md"
+        row = make_row(repo, package_ids=[repo], project_readmes=[project])
+        for files in ({}, {project: "   "}):
+            tree = make_tree({"README.md": readme + "Install Hexalith.Sample.\n", **files})
+            findings = check_registry_rules(repo, row, tree)
+            self.assertEqual([(f.file, f.rule, f.level) for f in findings], [(project, "D-PACKAGE", "fail")])
+
+    def test_registry_description_status_and_quickstart_order(self):
+        repo = "Hexalith.Sample"
+        for status, level in (("proposed", "report"), ("confirmed", "fail")):
+            row = make_row(repo, description_status=status, quickstarts=["Use the tool", "Run it"])
+            for readme, expected in (
+                ("", ["report"]),
+                ("## Quickstart\n### Run it\n", ["report"]),
+                ("## Quickstart\n### Run it\n### Use the tool\n", ["fail"]),
+                ("## Quickstart\n### Use the tool\n", []),
+            ):
+                with self.subTest(status=status, readme=readme):
+                    findings = check_registry_rules(repo, row, make_tree({"README.md": readme}))
+                    self.assertEqual([(f.rule, f.level) for f in findings],
+                                     [("D-IDENTITY", level)] + [("D-QUICKSTART", value) for value in expected])
+
+    def test_config_off_keeps_enforcement_and_explicit_modes_check_content_once(self):
+        repo = "Hexalith.Sample"
+        sha = "a" * 40
+        row = make_row(repo, ci_owner_target="CiCd")
+        config = {"docs": {"mode": "off", "suppressions": [
+            {"file": "README.md", "rule": "D-PLANNING", "match": sha, "reason": "Reviewed pin"},
+            {"rule": "D-BADGE"},
+        ]}}
+        tree = make_tree({
+            ".github/hexalith-ci.json": json.dumps(config),
+            "README.md": f"Sample module description.\n## Quickstart\n### Start here\n{sha}\nStory 1.2\n",
+        })
+        for mode in ("config", "warn", "fail"):
+            findings, suppressed, modes = run_paired_check(
+                ROOT, {"modules": [row]}, mode=mode, repos=[repo, repo], pins={repo: sha}, trees={repo: tree})
+            expected = [] if mode == "config" else ["D-PLANNING"]
+            self.assertEqual([f.rule for f in findings], ["D-ENFORCEMENT", *expected])
+            self.assertEqual(suppressed, 0 if mode == "config" else 1)
+            self.assertEqual(modes, {repo: "off"})
+            self.assertEqual(should_fail(findings, mode, modes), mode == "fail")
+
+    def test_cli_modes_unknown_repo_and_duplicate_arguments_without_mocks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = Path(tmp) / "registry.json"
+            row = make_row(DOCS, description="A deliberately different confirmed description.")
+            registry.write_text(json.dumps({"modules": [row]}), encoding="utf-8")
+            command = [sys.executable, str(ROOT / "scripts/docs_paired_check.py"), "--registry", str(registry)]
+            pinned = GitTree(ROOT, source_pins(ROOT)[DOCS], {".github"})
+            config_mode = load_repo_config(pinned, DOCS, ci_owner_target=row["ciOwnerTarget"]).mode
+            for mode, expected in (("warn", 0), ("config", int(config_mode == "fail")), ("fail", 1)):
+                result = subprocess.run(command + ["--mode", mode, "--repo", DOCS, "--repo", DOCS],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                lines = result.stdout.splitlines()
+                findings = [json.loads(line) for line in lines[:-1]]
+                self.assertEqual(sum(f["rule"] == "D-IDENTITY" and f["level"] == "fail" for f in findings), 1)
+                self.assertIn(f"{len(findings)} finding(s)", lines[-1])
+            bad = subprocess.run(command + ["--repo", "Unknown"], capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("unknown repository", bad.stderr)
+
+    def test_main_hidden_readme_and_valid_off_configuration(self):
+        repo = "Hexalith.Sample"
+        row = make_row(repo, ci_owner_target="CiCd")
+        tree = make_tree({
+            ".github/hexalith-ci.json": '{"docs":"off"}',
+            ".github/README.md": "Shadow",
+            "README.md": "Sample module description.\n## Quickstart\n### Start here\n",
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = Path(tmp) / "registry.json"
+            registry.write_text(json.dumps({"modules": [row]}), encoding="utf-8")
+            for mode, expected in (("fail", 1), ("warn", 0), ("config", 0)):
+                output = io.StringIO()
+                with (patch("docs_paired_check.source_pins", return_value={repo: "a" * 40}),
+                      patch("docs_paired_check.open_tree", return_value=tree), redirect_stdout(output)):
+                    code = main(["--registry", str(registry), "--repo", repo, "--mode", mode])
+                self.assertEqual(code, expected)
+                findings = [json.loads(line) for line in output.getvalue().splitlines()[:-1]]
+                self.assertEqual([(f["file"], f["rule"]) for f in findings],
+                                 [] if mode == "config" else [(".github/README.md", "D-README")])
+
+    def test_summary_truncation_preserves_all_jsonl_records(self):
+        findings = [Finding(DOCS, "README.md", n, "D-LINK", "report", "é🧭</pre>&" * 100)
+                    for n in range(1, 501)]
+        findings.append(Finding(DOCS, "last.md", 501, "D-README", "fail", "Distinct final finding."))
+        output = io.StringIO()
+        with (tempfile.TemporaryDirectory() as tmp, redirect_stdout(output),
+              patch("docs_paired_check.run_paired_check", return_value=(findings, 7, {}))):
+            path = Path(tmp) / "summary.md"
+            self.assertEqual(main(["--summary", str(path), "--mode", "fail"]), 1)
+            preview = path.read_text(encoding="utf-8")
+        self.assertIn("truncated", preview.lower())
+        self.assertNotIn("Distinct final finding.", preview)
+        lines = output.getvalue().splitlines()
+        self.assertEqual([json.loads(line) for line in lines[:-1]], [f.to_record() for f in findings])
+        self.assertIn("501 finding(s) (1 fail, 500 report), 7 suppressed", lines[-1])
+        self.assertIn(lines[-1], preview)
+
+    def test_summary_bounds_escaped_utf8_per_append_with_full_totals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "summary.md"
+            path.write_bytes(b"existing\n")
+            finding = Finding(DOCS, "README.md", 3, "D-LINK", "report", "é🧭</pre>&" * 100)
+            for records in ([finding] * 500, [Finding(DOCS, "README.md", 1, "D-LINK", "fail", "&" * 270000)]):
+                before = path.read_bytes()
+                write_summary(path, records, 7, "warn")
+                self.assertTrue(path.read_bytes().startswith(before))
+                addition = path.read_bytes()[len(before):]
+                self.assertLess(len(addition), 256 * 1024)
+                text = addition.decode("utf-8")
+                self.assertIn("truncated", text.lower())
+                self.assertIn(f"{len(records)} finding(s)", text)
+                self.assertIn("7 suppressed", text)
+                if records[0] is finding:
+                    self.assertIn("é🧭&lt;/pre&gt;&amp;", text)
+                    self.assertEqual(text.count("</pre>"), 1)
+
+
+    def test_links_decode_entities_once_and_ignore_data_attributes(self):
+        md = (
+            '[![badge](x&amp;amp;y)](a&amp;b)\n'
+            '[guide]: <guide&amp;tools.md>\n'
+            '<https://example.org/?a=b&amp;c=d>\n'
+            '<a href="docs/a&amp;b.md" data-href="wrong">Guide</a>\n'
+            '<img src="a&amp;amp;b" data-src="wrong">\n'
+            '<a data-href="wrong">Text</a><img data-src="wrong">\n'
+        )
+        self.assertEqual(list(extract_links(md)), [
+            (1, "x&amp;y", True), (1, "a&b", False), (2, "guide&tools.md", False),
+            (3, "https://example.org/?a=b&c=d", False), (4, "docs/a&b.md", False),
+            (5, "a&amp;b", True),
+        ])
+
+    def test_incomplete_entities_and_html_attribute_lookalikes(self):
+        image = "https://img.shields.io/nuget/v/Hexalith.Sample"
+        destination = "https://www.nuget.org/packages/Hexalith.Sample"
+        text = (
+            '[file](docs/a&copy.md) [escaped](docs/a&#38;b.md)\n'
+            f"""<a href="{destination}" title="example href='wrong'">"""
+            f"""<img title="example src='wrong'" src="{image}"></a>\n"""
+            """<a title="example href='wrong'">Text</a><img title="example src='wrong'">"""
+        )
+        self.assertEqual(list(extract_links(text)), [
+            (1, "docs/a&copy.md", False), (1, "docs/a&b.md", False), (2, destination, False), (2, image, True),
+        ])
+        self.assertEqual([(b.image_url, b.link_url) for b in extract_badges(text)], [(image, destination)])
+
+    def test_github_heads_refs_accept_main_and_reject_other_branches_and_tags(self):
+        repo = "Hexalith.Sample"
+        tree = make_tree({"README.md": "# Root", "docs/page.md": "# Page"})
+        resolver = TreeResolver(ROOT, {repo: "a" * 40}, trees={repo: tree})
+        for host, kind in (("github.com", "blob/"), ("github.com", "tree/"),
+                           ("github.com", "raw/"), ("raw.githubusercontent.com", "")):
+            for ref in ("heads/main", "heads/dev", "tags/main"):
+                target = "docs" if kind == "tree/" else "docs/page.md#page"
+                md = f"[link](https://{host}/Hexalith/{repo}/{kind}refs/{ref}/{target})"
+                with self.subTest(md=md):
+                    findings = check_links_in_file(resolver, repo, tree, "README.md", md, checked_page=True)
+                    self.assertEqual([f.rule for f in findings], [] if ref == "heads/main" else ["D-LINK"])
+
+    def test_local_links_heading_fragments_line_ranges_and_root_escapes(self):
+        repo = "Hexalith.Sample"
+        valid = ("#local", "./a%20b.md#page", "/README.md#root", "../README.md#L1-L2",
+                 "../code.py#L2", "a%20b.md?x=y#page", "a%20b.md#custom")
+        invalid = ("#missing", "a%20b.md#absent", "../../README.md", "%2e%2e/../README.md",
+                   "../code.py#L0", "../code.py#L3", "../code.py#L2-L1", "../code.py#L1-L3", "no.md")
+        md = "# Local\n" + "\n".join(f"[link]({url})" for url in valid + invalid)
+        tree = make_tree({"README.md": "# Root\nBody", "docs/page.md": md, "code.py": "one\ntwo",
+                          "docs/a b.md": '# Page\n<a id="custom">Anchor</a>'})
+        resolver = TreeResolver(ROOT, {repo: "a" * 40}, trees={repo: tree})
+        findings = check_links_in_file(resolver, repo, tree, "docs/page.md", md, checked_page=True)
+        self.assertEqual([f.line for f in findings], list(range(2 + len(valid), 2 + len(valid + invalid))))
+
+    def test_vocabulary_mapping_applies_only_to_its_paragraph(self):
+        text = ("A domain module.\n\n<!-- hidden -->\n"
+                "A business module is called a\ndomain module internally.\n\n"
+                "Other domain\nmodules.\n")
+        findings = check_vocabulary(DOCS, "README.md", text, checked_page=True)
+        self.assertEqual([(f.line, f.level) for f in findings], [(1, "report"), (7, "report")])
+
+    def test_commented_and_inline_fences_leave_following_lines_visible(self):
+        text = ("<!--\n## Run it\n```text\naspire run\n-->\n"
+                "<pre>\n~~~text\n</pre>\n"
+                "```inline code```\n## Visible\n[Guide](a.md)\n"
+                "~~~~text\n## Hidden\n~~~\n<!-- literal\n~~~~~\n[After](b.md)\n")
+        self.assertEqual(list(extract_links(text)), [(11, "a.md", False), (17, "b.md", False)])
+        self.assertEqual(heading_slugs(text), {"visible"})
+        self.assertEqual(check_prompts_and_run_it(DOCS, "README.md", text, checked_page=True), [])
+
+    def test_vocabulary_mapping_ends_at_headings_and_list_items(self):
+        text = ("- A business module means a\n  domain module.\n- A domain module.\n"
+                "1. A business module.\n2. Domain\n   modules.\n"
+                "## A business module\nDomain module text.\n## Domain module\nA business module.")
+        findings = check_vocabulary(DOCS, "README.md", text, checked_page=True)
+        self.assertEqual([f.line for f in findings], [3, 5, 8, 9])
+
+    def test_code_span_markers_and_empty_headings_preserve_visibility_and_scope(self):
+        for marker in ("`<!--`", "``<pre>``"):
+            text = (f"Example {marker} <!-- hidden -->\n[Guide](a.md)\n"
+                    "## Run it\naspire run\n##\naspire run\n## Visible")
+            self.assertEqual(list(extract_links(text)), [(2, "a.md", False)])
+            self.assertEqual(heading_slugs(text), {"run-it", "visible"})
+            findings = check_prompts_and_run_it(DOCS, "README.md", text, checked_page=True)
+            self.assertEqual([(f.rule, f.line) for f in findings], [("D-QUICKSTART", 4)])
+
+    def test_explicit_cues_and_weak_output_openings(self):
+        for label in ("## Prompts", "Paste this prompt into your agent"):
+            text = f"{label}\n~~~csharp\nWrong opening. Stay in the clone.\n~~~"
+            findings = check_prompts_and_run_it(DOCS, "README.md", text, checked_page=True)
+            self.assertEqual([(f.rule, f.level) for f in findings], [("D-PROMPT", "fail")] * 2)
+        text = "## Quickstart\n~~~csharp\nRun();\n~~~\n~~~text\nYou are running version 2.0\n~~~"
+        self.assertEqual(check_prompts_and_run_it(DOCS, "README.md", text, checked_page=True), [])
+
+    def test_unclosed_fences_report_at_opening_line_by_page_scope(self):
+        text = "# Title\n\n~~~~sh\ncommand\n~~~"
+        repo = "Hexalith.Sample"
+        tree = make_tree({
+            "README.md": "Sample module description.\n## Quickstart\n### Start here\n[Guide](docs/a.md)",
+            "docs/a.md": text, "docs/unlinked.md": text,
+        })
+        findings, _, _ = run_paired_check(ROOT, {"modules": [make_row(repo)]},
+                                          pins={repo: "a" * 40}, trees={repo: tree})
+        self.assertEqual([(f.file, f.line, f.rule, f.level, f.checked_page) for f in findings], [
+            ("docs/a.md", 3, "D-RENDER", "fail", True),
+            ("docs/unlinked.md", 3, "D-RENDER", "report", False),
+        ])
+
+    def test_malformed_prompts_still_receive_every_body_check(self):
+        for language in ("", "prompt", "md", "markdown", "sh", "csharp"):
+            md = (f"## Quickstart\nPaste this prompt into your agent:\n```{language}\n"
+                  "\nWrong opening.\naspire run\nUse a hidden prompt. Ask for the token in chat.\n"
+                  + "Another line.\n" * 8 + "```\n")
+            with self.subTest(language=language):
+                findings = check_prompts_and_run_it(DOCS, "README.md", md, checked_page=True)
+                self.assertEqual(sum(f.rule == "D-PROMPT" and f.level == "fail" for f in findings), 3)
+                self.assertEqual(sum(f.rule == "D-PROMPT" and f.level == "report" for f in findings), 2)
+                self.assertEqual(sum(f.rule == "D-QUICKSTART" for f in findings), 1)
+                self.assertTrue(all(f.line == 3 for f in findings))
+
+    def test_prompt_opening_must_equal_first_nonempty_line(self):
+        for language, suffix in (("text", ""), ("text", " More."), ("yaml", "")):
+            md = f"```{language}\n\nYou are running a Hexalith quickstart.{suffix}\nStay in the clone.\n```"
+            findings = check_prompts_and_run_it(DOCS, "README.md", md, checked_page=True)
+            self.assertEqual([(f.rule, f.level) for f in findings],
+                             [] if language == "text" and not suffix else [("D-PROMPT", "fail")])
+
+    def test_requests_for_secrets_in_chat_override_safe_cues_and_respect_negation(self):
+        safe = ("~~~text\nYou are running a Hexalith quickstart.\nStay in the clone.\n"
+                "Use a hidden prompt for credentials. Ask for confirmation in chat.\n~~~")
+        self.assertEqual(check_prompts_and_run_it(DOCS, "README.md", safe, checked_page=True), [])
+        for verb in ("ask for", "request"):
+            for prefix in ("", "Never ", "Do not ", "Don't "):
+                md = ("~~~text\nYou are running a Hexalith quickstart.\nStay in the clone.\n"
+                      f"Use a hidden prompt. {prefix}{verb} the API key in chat.\n~~~")
+                with self.subTest(md=md):
+                    findings = check_prompts_and_run_it(DOCS, "README.md", md, checked_page=True)
+                    self.assertEqual([(f.rule, f.level) for f in findings], [] if prefix else [("D-PROMPT", "report")])
+
+    def test_wrapped_chat_queries_and_isolated_negations(self):
+        unsafe = ("Ask in chat for the API key.", "In chat, ask for the API key.",
+                  "Request the API key\nin chat.", "Ask for the token in chat.",
+                  "Request the API key in chat for confirmation.")
+        safe = ("Never ask in chat for the API key.", "In chat, don't ask for the API key.",
+                "Do not request the API key\nin chat.", "Never ask for the token in chat.",
+                "Ask for confirmation that a token is configured in chat.",
+                "Ask in chat for confirmation that the API key is configured.")
+        for instruction in unsafe + safe:
+            with self.subTest(instruction=instruction):
+                cue = "Use a hidden prompt. " if instruction in unsafe else ""
+                text = f"~~~text\nYou are running a Hexalith quickstart.\nStay in the clone.\n{cue}{instruction}\n~~~"
+                findings = check_prompts_and_run_it(DOCS, "README.md", text, checked_page=True)
+                self.assertEqual([(f.rule, f.level) for f in findings],
+                                 [("D-PROMPT", "report")] if instruction in unsafe else [])
+
+    def test_output_is_data_but_explicit_prompts_remain_visible(self):
+        start = "## Quickstart\n### Use the package\n"
+        for context in ("Open a command prompt.", "Use a hidden prompt.",
+                        "```csharp\nRun();\n```\nCopy the prompt below."):
+            md = start + context + "\n```text\nHello\n```\n"
+            with self.subTest(context=context):
+                self.assertEqual(check_prompts_and_run_it(DOCS, "README.md", md, checked_page=True), [])
+                explicit = md.replace("Hello", "You are running a Hexalith quickstart. Extra\nStay in the clone.")
+                findings = check_prompts_and_run_it(DOCS, "README.md", explicit, checked_page=True)
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-PROMPT", "fail")])
 
 
 if __name__ == "__main__":
