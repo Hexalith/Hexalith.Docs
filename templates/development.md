@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-List the pinned SDK and tools or give the verified dev-container entry point. Identify any required host changes, accounts or repository dependencies.
+List exact SDK and tool versions or give the verified dev-container entry point. Identify required host changes, accounts and direct repository dependencies. For the Hexalith.Docs checks, use Python 3.12 or later.
 
 ## Build
 
@@ -14,7 +14,7 @@ Give the individual test project commands, required services and observable resu
 
 ## Run locally
 
-For runnable modules, give the command, readiness signal, first call and shutdown steps.
+For runnable modules, identify the workspace, pinned module tool, manifest, readiness signal, first Hexalith.McpCli call, expected result and shutdown steps. Only Platform starts its AppHost directly.
 
 ## Debug
 

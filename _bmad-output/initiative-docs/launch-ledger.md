@@ -1,6 +1,8 @@
 # Documentation launch ledger
 
-Baseline on 20 November 2026. Public documentation must not link to this planning record. The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. An empty acceptance date means the gate is open. No repository has been accepted for Level 1 by this course correction.
+**19 December 2026 · Launch evidence incomplete.** All 21 inventories are confirmed. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+
+The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
 | Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Owner inventory review | Verified republish count |
 | --- | --- | --- | --- | --- | --- |
@@ -270,11 +272,58 @@ The Docs maintainer must match the publication SHA to the approved commit immedi
 
 ## Publication and release decisions
 
-| Gate | Evidence required | Owner | State |
-| --- | --- | --- | --- |
-| Exposure review | [18 December disposition and verification](#security-disposition-and-final-check) | Security maintainer | Approved for the recorded Docs commit and inventory only. Both protections verified on all 22 targets. |
-| Registry and public hub | Confirmed module descriptions and categories, signed-out link check | Docs maintainer | Overview, standard and registry verified signed out. Maintainer confirmation of registry content remains pending. |
-| Hosted pilot checks | Compatible Builds release delivered by CiCd with pilot warning settings, then accepted fail-mode run | CiCd maintainer | Pending release and delivery |
-| Public packages | Approved mapping and release version, archive content and rendered page checked for each ID | Pilot release maintainers | Awaiting republish |
-| First go/no-go, 1 January 2027 | Both pilot acceptances, refreshed migration and package-release forecasts, and the Platform/Projects/McpCli dependency assessment | Launch maintainer | Deferred from 1 December 2026 by maintainer decision on 4 December 2026. Go/no-go remains pending. |
-| Second go/no-go, 15 December | Qualified agent Try it runs and subsequent outside test in launch sequence | Launch maintainer | Pending |
+### Public catalog on 19 December 2026
+
+The [owner review](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/maintainer-acceptance.md) covers 21 descriptions, all categories and the exact inventories at their recorded revisions. Folders and Projects each include the previously missing `EventStoreExtensions` package. The five confirmed empty sets exempt those revisions from package verification only.
+
+The [committed catalog check and signed-out comparison](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/tickets/story-publish-the-standard-and-inventory-plan.md#committed-candidate-on-19-december-2026) passed for Docs `828438f1c91cfcfff8688b28bcd7dde74b7fe286`. At 07:33 UTC GitHub served that commit on all three Start here links. The registry, overview and standard matched the committed bytes.
+
+**Immediate review required.** The [18 December security disposition](#security-disposition-and-final-check) covered only `51cf747a2f33f9d6f19cf5e180119d8575cb1855`. Across the three subsequent Docs commits through the observed revision, one planning path was added and four changed, with no removals or history-only paths. All 19 gitlinks stayed fixed. These counts cover Docs alone.
+
+### Continued visibility review on 19 December 2026
+
+Engineering verified secret scanning and push protection independently through authenticated GitHub settings reads from 07:52:02 to 07:52:06 UTC. Each control was enabled on 22 of 22 distinct targets, with zero disabled or unverified. All six December archive digests referenced above matched. The unchanged external revision retained 53 original and backup pairs.
+
+From 07:52:06 to 07:52:09 UTC, 13 of the 21 public tips had advanced since the 18 December final check. Across 96 commits and 107 parent comparisons there were 23 added planning paths, 36 changed, one removed and zero additional paths changed only in history. The public trees held 689 entries in `_bmad/` and 128,986 in `_bmad-output/`. The separate comparison from the current pins to public tips overlaps this interval. The compressed private review record has SHA-256 `0fd1a7449a82f06539dc56a19e583aedf39a12e0b423794dca5c3f0abc901695`.
+
+**Both decisions pending for maintainer review.** The security maintainer must [review all intervening versions privately](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md#recheck-and-close), refresh the controls and tips and record a dated disposition. The Docs maintainer must separately authorize continued visibility of the exact public SHA. These follow-up notes and authoring changes are outside the observed commit. Reconcile any subsequent candidate separately.
+
+### Pilot checks on 19 December 2026
+
+Both pinned pilot configurations select Builds v6.18.1 in warning mode. A separate local copy of that release's checker at `acefd8f54695ad722e0a339881a90906c9dc173d` reproduced the 14 December hosted findings on 19 December. The [serialization rehearsal](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/tickets/story-supply-authoring-materials-plan.md#pilot-migration-rehearsal) also verified the two local package READMEs and sample output.
+
+| Pilot and source revision | Hosted warning evidence | Verified republishes |
+| --- | --- | --- |
+| Commons `43c6a4dbf274f9ac2e7e1a292eeb3e01a3775716` | [Six length findings](https://github.com/Hexalith/Hexalith.Commons/actions/runs/49304737390/job/151706060030) | 0 of 12 |
+| PolymorphicSerializations `d00a0423b021ad2999b6c91276d1e3cc4ec37230` | [One length finding](https://github.com/Hexalith/Hexalith.PolymorphicSerializations/actions/runs/49305623979/job/151709162663) | 0 of 2 |
+
+Both pilots remain open under the [common Level 1 criteria](tickets/epic-migrate-the-two-package-pilots-then-the-remaining-repositories/epic-migrate-the-two-package-pilots-then-the-remaining-repositories.md#common-level-1-criteria). Docs and Builds need the 21-source warning calibration and paired link checks. Pilot maintainers must resolve findings or document permitted exceptions, review rendered pages and verify each first action. CiCd must promote each reviewed candidate and supply a passing hosted fail-mode run. Release owners must verify the release path and each stable archive and gallery page. The [November sample and archive results](#pilot-evidence-on-20-november-2026) carry no republish credit. The other 19 migrations wait for both pilots.
+
+### Launch checkpoints
+
+- **15 December 2026 · Try it qualification missing.** No passing agent set was recorded by the checkpoint. The [17 December preflight](#platform-clean-environment-preflight-on-17-december-2026) stopped before a first call. The candidate lacks a dev container, the local EventStore binding is unresolved and McpCli exposes no Projects create operation. [PRD §8.4](prd-docs-2026-11-09/prd-docs-2026-11-09.md#84-rollout-sequence-and-decision-points) calls for the January 2027 fallback. The launch maintainer's decision remains unrecorded.
+- **1 January 2027 · First go/no-go pending.** The [4 December decision](initiative-docs.md#notes) moved only the 1 December review. The launch maintainer needs both pilot dispositions and a feasibility assessment from Platform, Projects and McpCli for seven healthy modules and same-tenant project creation and listing. No launch date has been approved here.
+
+| Forecast | Outstanding work | Comparison still needed |
+| --- | --- | --- |
+| Release and package verification | 16 publishers, 103 IDs, no unknown inventories | Project completion against the maintainer-confirmed stabilization start. |
+| Level 1 acceptance | 21 migrations, including both pilots | Project completion against the maintainer-confirmed launch target. |
+
+Neither finish date can be calculated from counts alone. The launch maintainer needs measured pilot review, release and per-ID verification rates plus available owner days, accounting for holidays and shared reviewers. The 10 December stabilization assumption and December launch target are historical.
+
+### Launch gates on 19 December 2026
+
+This evidence follows [PRD §8.3](prd-docs-2026-11-09/prd-docs-2026-11-09.md#83-launch-gate) in order. Only the launch maintainer records final acceptance.
+
+| Gate | Evidence and remaining check |
+| --- | --- |
+| 1. Outside Try it trial | Open. After both agent qualifications and the live link, an eligible newcomer must complete the [unaided 20-minute route](../../docs/stranger-test.md) from the organization page on their own clean machine. Confirm the backup tester. |
+| 2. Level 1 | Open. 0 of 21 accepted. Collect dated reviewer, readability, pinned Docs and hosted fail-mode evidence for each row, starting with the [pilots](#pilot-checks-on-19-december-2026). |
+| 3. Timed quickstarts | Open. [No qualifying timing](#first-run-results). Record calibration and the latest eligible results for every published block. On one Platform candidate, require two passes in three independent clean sessions per route, separately for Run it (first call within 15 minutes) and Try it (seven modules and same-tenant create/list within 20 minutes). |
+| 4. Republished packages | Open. 0 of 103 verified. For each [approved package](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/maintainer-acceptance.md#exact-package-ids-and-readmes), check the release version, tagged source, selected README and rendered NuGet page and links. |
+| 5. Organization front door | Open. The organization maintainer verifies the in-scope profile and chosen pins signed out. Withhold the Try it link until both agent routes qualify. |
+| 6. Community and reporting | Open. Verify public community files, inheritance without local overrides and private vulnerability reporting across public repositories. |
+| 7. Agent rules | Open. AI.Tools and module owners must show the shared documentation rules and reachability through all three agent entry points in all 21 repositories. |
+| 8. Public Docs and overview | [Signed-out access verified](#public-catalog-on-19-december-2026) at the observed SHA. The separate exposure decision remains open under gate 10. |
+| 9. Kubernetes | Open. Record one independent, unaided, untimed local-cluster run through the documented McpCli result. |
+| 10. Exposure and archives | Open. Obtain the [current visibility disposition](#continued-visibility-review-on-19-december-2026) and record the organization maintainer's applied decision for every archive candidate. |

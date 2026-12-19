@@ -1,6 +1,8 @@
 # Module name
 
-Replace this sentence with the approved registry description. Add the module's verified badges on the next line.
+Replace this sentence with the approved registry description.
+
+Add up to five verified badges with descriptive labels and absolute HTTPS links.
 
 ## What it does and who it's for
 
@@ -8,15 +10,15 @@ Name the reader and the problem this module solves.
 
 ## Quickstart
 
-Choose the registry blocks below in their recorded order. Keep only the selected blocks. Copy a matching [prompt](quickstart-prompts.md) into each block.
+Keep the selected blocks in registry order. List prerequisites before commands. Copy the matching prompt from [Quickstart prompts](https://github.com/Hexalith/Hexalith.Docs/blob/main/templates/quickstart-prompts.md) into each action block. Keep each block within 30 lines including its prompt.
 
 ### Use the package
 
-List prerequisites and the exact package ID. Provide the installation command, the first executable example and its expected result.
+List the SDK, package source and exact package ID. Show the install command and how to run the example. Place consecutive `csharp` blocks directly before one `text` block with the expected output. Put the prompt after the output.
 
 ### Run it
 
-List the prerequisites and host changes. Identify the supported dev container, setup command and first call. Publish this block when its clean-machine result has passed.
+List prerequisites, host changes, the dev container and working directory. Show the pinned module tool command and first Hexalith.McpCli call with its expected result. Only Platform launches its AppHost directly. Link to the development guide until qualification.
 
 ### Use the tool
 
@@ -28,7 +30,11 @@ For a module with no action block, link to its most useful guides.
 
 ## Packages
 
-For package publishers, list each NuGet ID, its absolute package URL and one-line purpose. Omit this section for other modules.
+Add one row per package. Omit this section for repositories without packages.
+
+| Package | Purpose |
+| --- | --- |
+| [Package ID](https://www.nuget.org/packages/Package.ID) | Describe what the reader uses it for. |
 
 ## Documentation
 

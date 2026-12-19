@@ -1,5 +1,7 @@
 # Publication exposure review
 
+**19 December 2026.** The [continued visibility check](../../launch-ledger.md#continued-visibility-review-on-19-december-2026) covers the public catalog revision. Verify the new compressed private record against the digest there before reviewing it. The security disposition and separate Docs authorization remain pending. The 18 December decision below retains its original scope.
+
 **18 December 2026.** The security maintainer approved the exact Docs candidate and reviewed inventory in a dated private record. The [final verification](../../launch-ledger.md#security-disposition-and-final-check) matched all 21 public revisions and both controls on all 22 targets. This closes the exposure review for that candidate. The earlier open results below describe the checks before approval.
 
 **22 November 2026.** The project owner, acting as security maintainer, signed off on published Docs commit `98f268b5dc331766a39ac25e8c980c45a858a23a`. Docs was private during the original inventory of 20 public repositories and Docs. Each disposition, remediation decision and credential-owner follow-up belongs in the private review record. The launch ledger identifies the inventoried revisions, aggregate results for both GitHub protections and the publication decision. [Launch ledger](../../launch-ledger.md#exposure-review-on-22-november-2026)
