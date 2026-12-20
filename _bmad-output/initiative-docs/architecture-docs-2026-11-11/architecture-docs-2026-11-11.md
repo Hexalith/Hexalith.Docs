@@ -8,14 +8,19 @@ paradigm: distributed ownership with a shared validation pipeline
 scope: documentation authoring, package distribution, first-run evidence and publication
 status: final
 created: 2026-11-11
-updated: 2026-11-21
+updated: 2026-12-19
 binds: [hub, migration, package, first-run, publication]
 sources:
   - ../prd-docs-2026-11-09/prd-docs-2026-11-09.md
   - ../prd-docs-2026-11-09/addendum.md
   - ../archive-v6/epics.md
-  - ../../../references/Hexalith.CiCd/_bmad-output/planning-artifacts/architecture/architecture-cicd-2026-11-07/ARCHITECTURE-SPINE.md
-  - ../../../references/Hexalith.Platform/_bmad-output/planning-artifacts/architecture/architecture-platform-2026-09-27/ARCHITECTURE-SPINE.md
+  - ../../../references/Hexalith.CiCd/_bmad-output/initiative-cicd/architecture-cicd-2026-11-07/architecture-cicd-2026-11-07.md
+  - ../../../references/Hexalith.Platform/_bmad-output/initiative-platform/architecture-platform-2026-09-27/architecture-platform-2026-09-27.md
+  - ../tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md
+  - ../tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md
+  - ../tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-fix-shared-markdown-parser-bounded-summaries-and-paired-docs-checker.md
+  - ../tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-fix-package-sample-consumer-restore-and-publisher-coverage.md
+  - ../../../scripts/adr-report-identical-bmad-context-blocks.md
 companions: [.memlog.md]
 ---
 
@@ -106,7 +111,8 @@ companions: [.memlog.md]
 - **Binds** D-LINK, the checker, migrations and the scheduled report (FR-45).
 - **Prevents** a rate limit or flaky host turning a module red, and a broken self-link passing.
 - **Rule**
-  - Per commit, the checker resolves relative paths, in-page fragments and self-links against the checkout, without network access. Self-links are `https://github.com/Hexalith/<self>/{blob,tree,raw}/main/…` and `https://raw.githubusercontent.com/Hexalith/<self>/{main,refs/heads/main}/…`. A self-link to any other ref is a finding.
+  - Per commit, the Builds checker resolves relative paths, in-page fragments and self-links against the checkout without network access.
+  - Builds and the paired Docs checker normalize `refs/heads/main` to `main` in the ref position of both `https://github.com/Hexalith/<repo>/{blob,tree,raw}/<ref>/…` and `https://raw.githubusercontent.com/Hexalith/<repo>/<ref>/…`. Both spellings resolve to the same path and fragment. A self-link to any other ref, including `refs/tags/main`, is a D-LINK finding.
   - On every Docs registry check, resolve cross-repository source-file links and fragments offline at the source revisions recorded by AD-6. For the organization repository, record its immutable revision alongside the external inputs. Report missing target revisions or paths and keep the affected migration open. Resolve default-branch file URLs against those pinned trees. An explicitly immutable target is checked at its stated revision. Live-only resources such as badges and release pages go to the online check. A module check alone covers only its own tree.
   - One Docs link script checks live links to other Hexalith repositories, external destinations and badge images. It uses lychee, deduplicates by URL, and also runs in single-repository mode as each migration's online check [ASSUMPTION].
   - The scheduled run goes every Monday at 06:00 UTC with Docs' own `GITHUB_TOKEN` and `issues: write`. It updates one pinned report issue in Docs and the job summary, and fails only on its own errors. It also reads live default branches and reports drift from the pinned revisions.
@@ -127,12 +133,16 @@ companions: [.memlog.md]
 ### AD-9 — README samples run as one Builds step
 
 - **Binds** "Use the package" blocks, package READMEs, CI stage 3 and package verification (FR-16, FR-19, D-QUICKSTART). Extends AD-3.
-- **Prevents** 14 publishers writing 14 extraction scripts, a hook action calling Builds, a consumer restoring an old package from nuget.org, and a displayed sample that no test runs.
+- **Prevents** duplicate extraction scripts, hook actions calling Builds, published packages masking a missing local build and displayed samples going untested.
 - **Rule**
   - Builds' reusable `ci.yml` runs one native README-sample step in stage 3, after unit tests and before the `after-unit-tests` hook. The step runs when the `readmeSamples` knob CiCd renders is `true` [ASSUMPTION].
-  - The step packs the stage-2 Release outputs into a temporary feed at a version no public feed carries. Each consumer's `NuGet.Config` clears every other source. Consumers target the framework of the repository's SDK major.
+  - The step packs the same revision's stage-2 Release outputs into a temporary feed at a unique version no public feed carries. Consumers default to the framework of the repository's SDK major and may target an explicitly selected framework.
+  - The Docs sample verifier and Builds step restore each fresh consumer with an empty private `NUGET_PACKAGES` cache. Its `NuGet.Config` clears inherited sources and fallback folders, then declares only `local-sample-feed` and one explicit upstream source.
+  - In `<packageSourceMapping>`, give `local-sample-feed` the only exact match for each locally packed ID in the verified inventory (`feed_versions`). Include locally packed transitive dependencies. Map `*` to the explicit upstream source for external dependencies and framework targeting packs. [NuGet gives exact IDs precedence over the wildcard](https://learn.microsoft.com/en-us/nuget/consume-packages/package-source-mapping#package-pattern-precedence).
+  - Require the packed version for each local ID the consumer uses. If a required local package or version is missing, fail verification without upstream fallback.
   - A sample is one or more consecutive `csharp` blocks, followed directly by exactly one `text` block holding the expected output. Samples sit in the root README's "Use the package" block or under a package README's `## Usage` heading [ASSUMPTION]. Earlier blocks become type files, and the last block holds the top-level statements. Each sample prints its documented result, and output must match line by line. A prompt block never directly follows a `csharp` block.
   - The pilots' hook scripts stay until the Builds release ships. Then each hook drops its sample step. Level 1 requires same-revision hosted execution of each displayed package sample. Package and tool quickstarts each require one successful unaided candidate run before first publication (FR-57). A tool-only publisher verifies its documented first command and every package ID under AD-11.
+- **Why** The [Epic 2 retrospective, finding 5](../tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md#diff-scope-review--behavior-verification-findings) recorded `NU1101` for `Microsoft.NETCore.App.Ref` when targeting `net10.0` on SDK 11. Mapping replaces the local-only restore rule and preserves same-revision evidence for [Story 2.5, package sample verification](../tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-fix-package-sample-consumer-restore-and-publisher-coverage.md).
 
 ### AD-10 — "Run it" runs through Platform and ends with a McpCli call
 
@@ -161,8 +171,10 @@ companions: [.memlog.md]
 - **Binds** the canonical entry-point text, the three entry points in every repository, quickstart prompts and the dev container post-create step (FR-22, FR-48, FR-63, NFR-9, D-PROMPT).
 - **Prevents** a newcomer's agent halting in a fresh clone that lacks `references/Hexalith.AI.Tools`, entry points with three different writers, and prompts that frame the task differently.
 - **Rule**
-  - AI.Tools owns the canonical normalized text of `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md`. Each repository carries that text byte for byte, plus only the `hexalith-cicd` marker block. Docs CI compares each pinned repository's entry points with the canonical text at Docs' pinned AI.Tools revision.
-  - That text limits "stop and report a missing baseline" to repository work, and states that running a README quickstart isn't repository work.
+  - AI.Tools owns the canonical normalized text of `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md`. The canonical baseline excludes repository context. It limits "stop and report a missing baseline" to repository work and exempts running a README quickstart.
+  - The only additions are the CiCd-owned `hexalith-cicd` marker block and optional repository context managed by `bmad-project-context`. Keep the entire `<!-- bmad:context -->` … `<!-- /bmad:context -->` block byte-identical across all three entry points or omit it from all three.
+  - Docs CI checks marker integrity and three-way context parity in each pinned repository. [Identical managed context](../../../scripts/adr-report-identical-bmad-context-blocks.md) produces one `report`-level D-ENFORCEMENT finding, even in fail mode. Partial, divergent or malformed blocks produce `fail` findings.
+  - Docs CI excludes both managed blocks from baseline comparison. All three normalized texts must match one another and the canonical text at Docs' pinned AI.Tools revision. Missing entry points and baseline drift remain failures.
   - Every quickstart prompt opens with the line `You are running a Hexalith quickstart.`
   - The dev container `postCreateCommand` initializes only root-declared submodules, without recursion.
   - Only a maintainer changes entry points or dev container files. A migration installs the canonical text and the template verbatim. Guard protection stays with CiCd (Open Question 19).
@@ -267,7 +279,7 @@ flowchart LR
 | Links | READMEs use absolute HTTPS links and images, because NuGet renders no relative links. In-page `#fragment` links are allowed. Docs pages may link relatively inside their repository. |
 | Vocabulary | "Business module" and "technical module" (D-IDENTITY). |
 | Evidence | Ledger rows keyed by registry repository name. Testers identified by role. Local results labeled apart from published evidence. Dates in `YYYY-MM-DD`. No tokens. |
-| Tooling | Python 3.12 or later, standard library only. `unittest` tests under `scripts/tests/`. No network access in per-commit checks. |
+| Tooling | Python 3.12 or later, standard library only. Per-commit documentation checks and `unittest` tests under `scripts/tests/` run offline. The separate sample consumer restore may contact the explicit upstream source under AD-9. |
 
 ## Stack
 
@@ -318,7 +330,7 @@ Hexalith.Docs/
   .devcontainer/devcontainer.json              # maintainer-owned, pins per AD-13
   .config/dotnet-tools.json                    # pins hexalith-module for "Run it" (AD-10)
   module/hexalith.module-manifest.v2.json      # enables "Run it" (AD-10)
-  AGENTS.md, CLAUDE.md, .github/copilot-instructions.md  # canonical text plus CiCd marker block (AD-12)
+  AGENTS.md, CLAUDE.md, .github/copilot-instructions.md  # canonical text, CiCd block and optional identical bmad:context (AD-12)
   .github/workflows/, .github/hexalith-ci.json  # CiCd-owned, never edited by module agents
   .env.local                                   # git-ignored, never committed
 ```
