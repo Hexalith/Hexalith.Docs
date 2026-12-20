@@ -89,8 +89,8 @@ references = [
 id = 5
 type = "story"
 title = "Fix package sample consumer restore and publisher coverage"
-description = "Maintainers verify README package samples using the shared Markdown/prompt parser from Story 2.4 against same-source packages with external dependencies and non-host target frameworks, discover packable test projects across all 16 confirmed publishers, and validate published READMEs with consistent path and receipt checks."
-verify = "Run verify_readme_samples.py against a real external-dependency package and net10.0 target using packageSourceMapping, confirm Hexalith.Works project discovery across all 16 confirmed publishers, and pass offline unit tests."
+description = "Maintainers can run README samples against packages from the same revision even when the consumer needs external dependencies or targeting packs. They can check all 16 confirmed publishers without issuing a receipt for mixed versions."
+verify = "Check all 16 publishers including Hexalith.Works and test packageSourceMapping offline. Separately run the SDK 11 sample with the default framework and --tfm net10.0. Verify exact local versions, upstream external dependencies and targeting packs, then prove a missing local ID or version fails without fallback."
 covers = ["R1", "R3", "R4", "R5"]
 invariants = ["NFR-2", "NFR-5"]
 context = [
@@ -98,12 +98,12 @@ context = [
     "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "docs/documentation-standard.md",
     "docs/module-registry.json",
+    "docs/development.md",
 ]
 after = [2, 4]
 hitl = false
 risk = "medium"
 refine = true
-unknown = "Has Winston amended AD-9 in _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md to replace the clear-only NuGet.Config rule with packageSourceMapping?"
 references = [
     "retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
