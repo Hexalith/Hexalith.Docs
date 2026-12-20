@@ -113,14 +113,16 @@ references = [
 id = 6
 type = "story"
 title = "Deliver full docs checker, sample step, and release selector in Builds"
-description = "The Builds maintainer delivers the full checkout-local docs checker, stage-3 README sample step, and docs(readme) patch release selector in a tagged Hexalith.Builds release, then bumps the Hexalith.Docs workflow and submodule pins."
-verify = "Confirm the released Hexalith.Builds tag passes local and hosted Docs checks on the full 16-rule catalog, runs the stage-3 sample step with packageSourceMapping, and selects a patch only on docs(readme)."
+description = "The Builds maintainer releases the checkout-local checker and stage-3 README samples with the existing module patch selector. The Docs maintainer pins that release in both the workflow and gitlink and verifies hosted parity."
+verify = "Compare local and hosted findings on the same revision, account for all 16 rules, replay isolated sample and selector failures, and match both Docs pins to the tested release SHA."
 covers = ["R1", "R2", "R3", "R5", "R9", "R11", "R12", "R13", "R14", "R20"]
 invariants = ["NFR-5", "NFR-7"]
 context = [
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md",
     "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "_bmad-output/initiative-docs/launch-ledger.md",
     "docs/documentation-standard.md",
+    "docs/development.md",
 ]
 after = [4, 5, 9]
 hitl = true
@@ -130,7 +132,6 @@ references = [
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "evidence — _bmad-output/initiative-docs/launch-ledger.md",
 ]
-notes = ["For stage 3, pack previously restored Release projects with --no-restore and check resolved local versions in project.assets.json before building. Source mapping alone allowed a higher local transitive version during the Docs smoke test."]
 
 [[entry]]
 id = 7
