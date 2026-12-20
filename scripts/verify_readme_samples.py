@@ -4,23 +4,25 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
-from datetime import datetime, timezone
+from dataclasses import dataclass, replace
 import difflib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import secrets
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape as xml_escape
 
-from registry_sources import MANIFESTS, GitTree, package_projects, project_id
+from markdown_utils import FencedBlock, INLINE_CODE_RE, PROMPT_PREFIX, is_prompt, scan_markdown
+from registry_sources import MANIFESTS, GitTree, package_projects, project_id, repo_path
 from verify_published_readmes import (
     LOCAL_VERSION,
-    PACKAGE_ID_RE,
     ROOT,
     VerificationError,
     approved_readme_paths,
@@ -31,16 +33,22 @@ from verify_published_readmes import (
     versions_match,
 )
 
-PROMPT_PREFIX = "You are running a Hexalith quickstart."
+UPSTREAM = "https://api.nuget.org/v3/index.json"
+DOTNET_TIMEOUT = 180
+TOOL_COMMANDS = {
+    "Hexalith.Builds.Module.Cli": "hexalith-module",
+    "Hexalith.Builds.Evidence.Cli": "hexalith-evidence",
+    "Hexalith.McpCli": "hexalith",
+}
 INSTALL_FENCE_LANGS = frozenset({"sh", "bash", "shell", "pwsh", "powershell", "console"})
-HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
-FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})([^\n]*)$")
-DOTNET_ADD_PACKAGE_RE = re.compile(r"\bdotnet\s+add\s+(?:[^\s;&|]+\s+)?package\s+([A-Za-z0-9][A-Za-z0-9_.-]*)")
+DOTNET_ADD_PACKAGE_RE = re.compile(
+    r"\bdotnet\s+(?:add\s+(?:[^\s;&|]+\s+)?package|package\s+add)\s+([A-Za-z0-9][A-Za-z0-9_.-]*)"
+)
 DOTNET_NEW_CONSOLE_RE = re.compile(
     r"\bdotnet\s+new\s+console\b[^\n;&|]*(?:--name|-n)\s+([A-Za-z_][A-Za-z0-9_.-]*)"
 )
 TFM_RE = re.compile(r"^net[0-9]+\.[0-9]+$")
-SKIP_DIRS = frozenset({"bin", "obj", ".git", "references", "tests", "test", "node_modules"})
+SKIP_DIRS = frozenset({"bin", "obj", ".git", "references", "node_modules"})
 
 
 class SampleError(Exception):
@@ -53,14 +61,6 @@ class SampleError(Exception):
         self.line = line
         prefix = f"{file}:{line}: " if file else ""
         super().__init__(f"{prefix}{rule}: {message}")
-
-
-@dataclass(frozen=True)
-class FencedBlock:
-    language: str
-    content: str
-    line: int
-    raw_info: str
 
 
 @dataclass(frozen=True)
@@ -106,137 +106,105 @@ def make_local_version(explicit_version: str | None = None) -> str:
         if not LOCAL_VERSION.fullmatch(explicit_version):
             raise SampleError("D-PACKAGE", f"invalid local package version '{explicit_version}'")
         return explicit_version
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return f"0.0.0-sample.{stamp}.{os.getpid()}"
+    return f"0.0.0-sample.v{secrets.token_hex(12)}"
 
 
-def _normalize_heading(text: str) -> str:
-    cleaned = text.strip().lstrip("#").strip()
-    cleaned = re.sub(r"\s+", " ", cleaned)
-    return cleaned.casefold()
+def extract_section(markdown: str, heading_name: str, *, source_file: str = "README.md"):
+    """Read the selected heading and its fences, preserving the shared scanner's context."""
+    target = " ".join(heading_name.lstrip("# ").casefold().split())
+    heading = None
+    blocks = []
+    for item in scan_markdown(markdown):
+        if isinstance(item, FencedBlock):
+            if heading:
+                if not item.closed:
+                    raise SampleError("D-QUICKSTART", "unclosed code fence in sample section",
+                                      file=source_file, line=item.line)
+                blocks.append(item)
+        elif item.heading:
+            if heading and item.heading.level <= heading.level:
+                break
+            if not heading and item.sections[-1] == target:
+                heading = item.heading
+    if not heading:
+        raise SampleError("D-QUICKSTART", f"required sample section '{heading_name}' not found", file=source_file)
+    return heading, blocks
 
 
-def extract_section(markdown: str, heading_name: str, *, source_file: str = "README.md") -> tuple[str, int, list[tuple[int, str]]]:
-    """Return (matched_heading, heading_line, [(line_no, text), ...]) for a Markdown heading section."""
-    target = _normalize_heading(heading_name)
-    lines = markdown.replace("\r\n", "\n").splitlines()
-    fence_char = None
-    fence_len = 0
-    matched_level = None
-    matched_title = None
-    matched_line = 0
-    collected: list[tuple[int, str]] = []
-
-    for lineno, line in enumerate(lines, start=1):
-        if fence_char is not None:
-            if re.fullmatch(rf" {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*", line):
-                fence_char = None
-                fence_len = 0
-            if matched_level is not None:
-                collected.append((lineno, line))
-            continue
-
-        opening = FENCE_OPEN_RE.match(line)
-        if opening:
-            fence_char = opening.group(1)[0]
-            fence_len = len(opening.group(1))
-            if matched_level is not None:
-                collected.append((lineno, line))
-            continue
-
-        heading = HEADING_RE.match(line)
-        if heading:
-            level = len(heading.group(1))
-            title = heading.group(2).strip()
-            if matched_level is not None:
-                if level <= matched_level:
-                    break
-                collected.append((lineno, line))
-            elif _normalize_heading(title) == target:
-                matched_level = level
-                matched_title = title
-                matched_line = lineno
-            continue
-
-        if matched_level is not None:
-            collected.append((lineno, line))
-
-    if matched_title is None:
-        raise SampleError(
-            "D-QUICKSTART",
-            f"required sample section '{heading_name.lstrip('#').strip()}' not found",
-            file=source_file,
-            line=1,
-        )
-    return matched_title, matched_line, collected
+def _prompt(block: FencedBlock, source_file: str) -> bool:
+    if not is_prompt(block):
+        return False
+    if block.language != "text":
+        raise SampleError("D-PROMPT", "prompt block must use a 'text' code fence", file=source_file, line=block.line)
+    if block.first_nonempty != PROMPT_PREFIX:
+        raise SampleError("D-PROMPT", f"prompt must begin with '{PROMPT_PREFIX}' on its own line",
+                          file=source_file, line=block.line)
+    return True
 
 
-def parse_fenced_blocks(section_lines: list[tuple[int, str]], *, source_file: str = "README.md") -> list[FencedBlock]:
-    """Extract ordered fenced code blocks from numbered section lines."""
-    blocks: list[FencedBlock] = []
-    fence_char = None
-    fence_len = 0
-    open_line = 0
-    raw_info = ""
-    buf: list[str] = []
-
-    for lineno, line in section_lines:
-        if fence_char is not None:
-            if re.fullmatch(rf" {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*", line):
-                lang = raw_info.strip().split()[0].lower() if raw_info.strip() else ""
-                blocks.append(
-                    FencedBlock(
-                        language=lang,
-                        content="\n".join(buf),
-                        line=open_line,
-                        raw_info=raw_info.strip(),
-                    )
-                )
-                fence_char = None
-                fence_len = 0
-                buf = []
-            else:
-                buf.append(line)
-            continue
-
-        opening = FENCE_OPEN_RE.match(line)
-        if opening:
-            fence_char = opening.group(1)[0]
-            fence_len = len(opening.group(1))
-            open_line = lineno
-            raw_info = opening.group(2)
-            buf = []
-
-    if fence_char is not None:
-        raise SampleError("D-QUICKSTART", "unclosed code fence in sample section", file=source_file, line=open_line)
-    return blocks
-
-
-def _is_prompt_block(block: FencedBlock) -> bool:
+def _commands(block: FencedBlock):
     for line in block.content.splitlines():
-        stripped = line.strip()
-        if stripped:
-            return stripped.startswith(PROMPT_PREFIX)
-    return False
+        visible = INLINE_CODE_RE.sub(" ", line).split("#", 1)[0]
+        for command in re.split(r"&&|;|\|\|", visible):
+            command = command.strip().removeprefix("$ ")
+            if command:
+                yield command
 
 
-def _parse_install_fence(content: str) -> tuple[list[str], str | None]:
-    packages: list[str] = []
-    seen = set()
-    consumer_name = None
-    for line in content.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        new_match = DOTNET_NEW_CONSOLE_RE.search(stripped)
-        if new_match:
-            consumer_name = new_match.group(1)
-        for pkg_match in DOTNET_ADD_PACKAGE_RE.finditer(stripped):
-            pkg = pkg_match.group(1)
-            if PACKAGE_ID_RE.fullmatch(pkg) and pkg.casefold() not in seen:
-                seen.add(pkg.casefold())
-                packages.append(pkg)
-    return packages, consumer_name
+def _installed_tool(command: str) -> str | None:
+    """Read the package operand without treating option arguments as package IDs."""
+    try:
+        args = iter(shlex.split(command)[3:])
+    except ValueError:
+        return None
+    for word in args:
+        if not word.startswith("-"):
+            return word.split("@")[0].casefold()
+        if word in {"--tool-path", "--version", "--add-source", "--configfile", "--tool-manifest",
+                    "--arch", "-a", "--framework", "--verbosity", "-v", "--source"}:
+            next(args, None)
+    return None
+
+
+def extract_tool(markdown: str, module_row: dict, source_file: str) -> dict:
+    """Check the documented tool sequence without executing README shell commands."""
+    heading, blocks = extract_section(markdown, "Use the tool", source_file=source_file)
+    tool = first = output = None
+    prompt = False
+    for block in blocks:
+        if _prompt(block, source_file):
+            if not output or prompt:
+                raise SampleError("D-PROMPT", "place one prompt after the tool output",
+                                  file=source_file, line=block.line)
+            prompt = True
+        elif block.language in INSTALL_FENCE_LANGS and not output:
+            for command in _commands(block):
+                words = command.split()
+                if words[:3] == ["dotnet", "tool", "install"]:
+                    operand = _installed_tool(command)
+                    for package in module_row["packages"]["ids"]:
+                        if package in TOOL_COMMANDS and package.casefold() == operand:
+                            tool = package
+                            break
+                elif tool and not first:
+                    if words[:3] == ["dotnet", "tool", "run"]:
+                        words = words[3:]
+                    if not words:
+                        continue
+                    executable = words[0].strip("'\"").replace("\\", "/")
+                    if PurePosixPath(executable).name.removesuffix(".exe") == TOOL_COMMANDS[tool]:
+                        first = command
+        elif block.language == "text" and first and not output and block.content.strip():
+            output = block.content
+        else:
+            raise SampleError("D-QUICKSTART", "expected tool installation, first command and text output in order",
+                              file=source_file, line=block.line)
+    if not output:
+        raise SampleError("D-QUICKSTART", "missing tool installation, first command or text output",
+                          file=source_file, line=heading.line)
+    return {"sourceFile": source_file, "section": heading.title, "line": heading.line,
+            "installPackages": [tool], "firstCommand": first, "expectedOutput": output,
+            "hasPrompt": prompt, "status": "PASS"}
 
 
 def extract_samples(
@@ -249,174 +217,69 @@ def extract_samples(
 ) -> list[SampleGroup]:
     """Validate and extract AD-9 sample groups (csharp+ followed directly by one non-prompt text block)."""
     section_name = section if section is not None else ("Use the package" if is_root else "Usage")
-    matched_title, section_line, section_lines = extract_section(markdown, section_name, source_file=source_file)
-    blocks = parse_fenced_blocks(section_lines, source_file=source_file)
-
-    groups: list[SampleGroup] = []
-    install_packages: list[str] = []
-    seen_installs: set[str] = set()
+    heading, blocks = extract_section(markdown, section_name, source_file=source_file)
+    groups = []
+    installs = {}
     consumer_name = "SampleConsumer"
-    csharp_blocks: list[FencedBlock] = []
-    pending_install_line: int | None = None
-    state = "before_sample"
+    code = []
+    pending_install = None
 
     for block in blocks:
-        if state == "before_sample":
-            if _is_prompt_block(block):
-                raise SampleError(
-                    "D-PROMPT",
-                    "prompt block must appear after the expected-output text block, not before csharp",
-                    file=source_file,
-                    line=block.line,
-                )
-            if block.language == "csharp":
-                csharp_blocks = [block]
-                pending_install_line = None
-                state = "collecting_csharp"
-            elif block.language in INSTALL_FENCE_LANGS:
-                pkgs, name = _parse_install_fence(block.content)
-                for pkg in pkgs:
-                    if pkg.casefold() not in seen_installs:
-                        seen_installs.add(pkg.casefold())
-                        install_packages.append(pkg)
-                if name:
-                    consumer_name = name
-                pending_install_line = block.line
-            else:
-                raise SampleError(
-                    "D-QUICKSTART",
-                    f"unexpected '{block.language or 'plain'}' fence before csharp sample block",
-                    file=source_file,
-                    line=block.line,
-                )
-        elif state == "collecting_csharp":
-            if block.language == "csharp":
-                csharp_blocks.append(block)
-            elif _is_prompt_block(block):
-                raise SampleError(
-                    "D-PROMPT",
-                    "prompt block cannot follow a csharp block directly; place the expected-output text block first",
-                    file=source_file,
-                    line=block.line,
-                )
-            elif block.language == "text":
-                if not block.content.strip():
-                    raise SampleError(
-                        "D-QUICKSTART",
-                        "expected-output text block after csharp blocks cannot be empty",
-                        file=source_file,
-                        line=block.line,
-                    )
-                groups.append(
-                    SampleGroup(
-                        source_file=source_file,
-                        section=matched_title,
-                        line=csharp_blocks[0].line,
-                        install_packages=tuple(install_packages),
-                        consumer_name=consumer_name,
-                        type_blocks=tuple(csharp_blocks[:-1]),
-                        program_block=csharp_blocks[-1],
-                        expected_output=block.content,
-                        has_prompt=False,
-                        owner_package_id=owner_package_id,
-                    )
-                )
-                csharp_blocks = []
-                state = "after_output"
-            else:
-                raise SampleError(
-                    "D-QUICKSTART",
-                    f"expected a 'text' output fence directly after consecutive csharp blocks, "
-                    f"found '{block.language or 'plain'}'",
-                    file=source_file,
-                    line=block.line,
-                )
-        elif state == "after_output":
-            if _is_prompt_block(block):
-                if block.language != "text":
-                    raise SampleError(
-                        "D-PROMPT",
-                        f"prompt block must use a 'text' code fence, found '{block.language or 'plain'}'",
-                        file=source_file,
-                        line=block.line,
-                    )
-                last = groups[-1]
-                if last.has_prompt:
-                    raise SampleError(
-                        "D-PROMPT",
-                        "expected at most one quickstart prompt block after sample output",
-                        file=source_file,
-                        line=block.line,
-                    )
-                groups[-1] = SampleGroup(
-                    source_file=last.source_file,
-                    section=last.section,
-                    line=last.line,
-                    install_packages=last.install_packages,
-                    consumer_name=last.consumer_name,
-                    type_blocks=last.type_blocks,
-                    program_block=last.program_block,
-                    expected_output=last.expected_output,
-                    has_prompt=True,
-                    owner_package_id=last.owner_package_id,
-                )
-            elif block.language == "csharp":
-                install_packages = []
-                seen_installs = set()
-                consumer_name = "SampleConsumer"
-                csharp_blocks = [block]
-                pending_install_line = None
-                state = "collecting_csharp"
-            elif block.language in INSTALL_FENCE_LANGS:
-                install_packages = []
-                seen_installs = set()
-                consumer_name = "SampleConsumer"
-                pkgs, name = _parse_install_fence(block.content)
-                for pkg in pkgs:
-                    if pkg.casefold() not in seen_installs:
-                        seen_installs.add(pkg.casefold())
-                        install_packages.append(pkg)
-                if name:
-                    consumer_name = name
-                pending_install_line = block.line
-                state = "before_sample"
-            elif block.language == "text":
-                raise SampleError(
-                    "D-QUICKSTART",
-                    "expected exactly one 'text' output block after csharp blocks",
-                    file=source_file,
-                    line=block.line,
-                )
-            else:
-                raise SampleError(
-                    "D-QUICKSTART",
-                    f"unexpected '{block.language or 'plain'}' fence after sample output",
-                    file=source_file,
-                    line=block.line,
-                )
-
-    if state == "collecting_csharp":
-        raise SampleError(
-            "D-QUICKSTART",
-            "missing expected-output 'text' block directly after csharp blocks",
-            file=source_file,
-            line=csharp_blocks[-1].line,
-        )
+        if _prompt(block, source_file):
+            if code or pending_install or not groups:
+                raise SampleError("D-PROMPT", "place the prompt after the expected-output text block",
+                                  file=source_file, line=block.line)
+            if groups[-1].has_prompt:
+                raise SampleError("D-PROMPT", "expected at most one quickstart prompt block after sample output",
+                                  file=source_file, line=block.line)
+            groups[-1] = replace(groups[-1], has_prompt=True)
+        elif block.language == "csharp":
+            code.append(block)
+            pending_install = None
+        elif code:
+            if block.language != "text":
+                raise SampleError("D-QUICKSTART", "expected a 'text' output fence directly after consecutive csharp blocks",
+                                  file=source_file, line=block.line)
+            if not block.content.strip():
+                raise SampleError("D-QUICKSTART", "expected-output text block cannot be empty",
+                                  file=source_file, line=block.line)
+            groups.append(SampleGroup(
+                source_file=source_file, section=heading.title, line=code[0].line,
+                install_packages=tuple(installs.values()), consumer_name=consumer_name,
+                type_blocks=tuple(code[:-1]), program_block=code[-1], expected_output=block.content,
+                owner_package_id=owner_package_id,
+            ))
+            code = []
+            installs = {}
+            consumer_name = "SampleConsumer"
+        elif block.language in INSTALL_FENCE_LANGS:
+            pending_install = block.line
+            for command in _commands(block):
+                if match := DOTNET_NEW_CONSOLE_RE.match(command):
+                    consumer_name = match[1]
+                if match := DOTNET_ADD_PACKAGE_RE.match(command):
+                    installs.setdefault(match[1].casefold(), match[1])
+        else:
+            raise SampleError("D-QUICKSTART", "expected exactly one 'text' output block after csharp blocks",
+                              file=source_file, line=block.line)
+    if code:
+        raise SampleError("D-QUICKSTART", "missing expected-output 'text' block directly after csharp blocks",
+                          file=source_file, line=code[-1].line)
     if not groups:
-        raise SampleError(
-            "D-QUICKSTART",
-            f"no csharp sample block found in section '{matched_title}'",
-            file=source_file,
-            line=section_line,
-        )
-    if state == "before_sample" and pending_install_line is not None:
-        raise SampleError(
-            "D-QUICKSTART",
-            "trailing install fence has no following csharp sample block",
-            file=source_file,
-            line=pending_install_line,
-        )
+        raise SampleError("D-QUICKSTART", f"no csharp sample block found in section '{heading.title}'",
+                          file=source_file, line=heading.line)
+    if pending_install:
+        raise SampleError("D-QUICKSTART", "trailing install fence has no following csharp sample block",
+                          file=source_file, line=pending_install)
     return groups
+
+
+def _dotnet(runner, cmd, cwd, *, rule="D-QUICKSTART", env=None):
+    """subprocess.run terminates and waits for the process on timeout."""
+    try:
+        return runner(cmd, cwd=str(cwd), capture_output=True, text=True, env=env, timeout=DOTNET_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise SampleError(rule, f"dotnet {cmd[1]} timed out after {exc.timeout} seconds") from exc
 
 
 def resolve_target_framework(
@@ -450,7 +313,7 @@ def resolve_target_framework(
                 line=1,
             ) from exc
 
-    result = runner(["dotnet", "--version"], cwd=str(repo_root), capture_output=True, text=True)
+    result = _dotnet(runner, ["dotnet", "--version"], repo_root, rule="D-PREREQUISITES")
     if result.returncode != 0:
         raise SampleError("D-PREREQUISITES", "unable to determine .NET SDK version via 'dotnet --version'")
     major_match = re.match(r"^([0-9]+)\.", result.stdout.strip())
@@ -485,12 +348,16 @@ def discover_packable_projects(
     if module_row is not None:
         source = module_row["packages"]["inventorySource"]
         if revision is not None:
-            paths = set(MANIFESTS) | {"README.md", "src"}
+            paths = set(MANIFESTS) | {"README.md", "src", "test", "tests"}
             tree = GitTree(repo_root, revision, paths, include_root_projects=True)
         else:
             tree = _LocalTree(repo_root)
         try:
-            return package_projects(tree, source)
+            projects = package_projects(tree, source)
+            difference = set(projects) ^ set(module_row["packages"]["ids"])
+            if difference:
+                raise SampleError("D-PACKAGE", f"project IDs differ from inventory: {sorted(difference)}")
+            return projects
         except ValueError as exc:
             raise SampleError("D-PACKAGE", str(exc)) from exc
 
@@ -565,20 +432,21 @@ def pack_projects(
         "DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER": "1",
     }
     for pkg_id, csproj_rel in projects.items():
-        csproj_path = repo_root / csproj_rel
+        csproj_path = (repo_root / csproj_rel).resolve()
         cmd = [
             "dotnet",
             "pack",
             str(csproj_path),
             "--configuration",
             "Release",
+            "--no-restore",
             "--output",
-            str(output_feed),
+            str(output_feed.resolve()),
             f"-p:PackageVersion={version}",
             f"-p:Version={version}",
             f"-p:MinVerVersionOverride={version}",
         ]
-        result = runner(cmd, cwd=str(repo_root), capture_output=True, text=True, env=env)
+        result = _dotnet(runner, cmd, repo_root, rule="D-PACKAGE", env=env)
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "").strip()
             raise SampleError(
@@ -665,24 +533,29 @@ def verify_feed_readmes(
     return verified_versions
 
 
-def write_isolated_nuget_config(config_path: Path, feed_dir: Path, cache_dir: Path) -> None:
-    """Write a NuGet.Config that clears all sources and fallback folders and exposes only feed_dir."""
-    xml = (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        "<configuration>\n"
-        "  <packageSources>\n"
-        "    <clear />\n"
-        f'    <add key="local-sample-feed" value="{xml_escape(str(feed_dir.resolve()))}" />\n'
-        "  </packageSources>\n"
-        "  <fallbackPackageFolders>\n"
-        "    <clear />\n"
-        "  </fallbackPackageFolders>\n"
-        "  <config>\n"
-        f'    <add key="globalPackagesFolder" value="{xml_escape(str(cache_dir.resolve()))}" />\n'
-        "  </config>\n"
-        "</configuration>\n"
-    )
-    config_path.write_text(xml, encoding="utf-8")
+def write_isolated_nuget_config(
+    config_path: Path, feed_dir: Path, cache_dir: Path, feed_versions: dict[str, str | None], upstream: str = UPSTREAM,
+) -> None:
+    """Exact local IDs outrank the upstream wildcard, including for transitive packages."""
+    if "://" not in upstream:
+        # A relative directory belongs to the caller, not the temporary consumer.
+        upstream = str(Path(upstream).resolve())
+    config = ElementTree.Element("configuration")
+    sources = ElementTree.SubElement(config, "packageSources")
+    ElementTree.SubElement(sources, "clear")
+    ElementTree.SubElement(sources, "add", key="local-sample-feed", value=str(feed_dir.resolve()))
+    ElementTree.SubElement(sources, "add", key="upstream", value=upstream)
+    mapping = ElementTree.SubElement(config, "packageSourceMapping")
+    local = ElementTree.SubElement(mapping, "packageSource", key="local-sample-feed")
+    for package_id in sorted(feed_versions):
+        ElementTree.SubElement(local, "package", pattern=package_id)
+    external = ElementTree.SubElement(mapping, "packageSource", key="upstream")
+    ElementTree.SubElement(external, "package", pattern="*")
+    ElementTree.SubElement(ElementTree.SubElement(config, "fallbackPackageFolders"), "clear")
+    settings = ElementTree.SubElement(config, "config")
+    ElementTree.SubElement(settings, "add", key="globalPackagesFolder", value=str(cache_dir.resolve()))
+    ElementTree.indent(config)
+    ElementTree.ElementTree(config).write(config_path, encoding="utf-8", xml_declaration=True)
 
 
 def write_consumer_project(
@@ -692,13 +565,15 @@ def write_consumer_project(
     package_refs: list[tuple[str, str]],
     feed_dir: Path,
     cache_dir: Path,
+    feed_versions: dict[str, str | None],
+    upstream: str = UPSTREAM,
 ) -> tuple[Path, Path, list[Path]]:
     """Materialize an isolated consumer project from an extracted AD-9 sample group."""
     consumer_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     nuget_config = consumer_dir / "NuGet.Config"
-    write_isolated_nuget_config(nuget_config, feed_dir, cache_dir)
+    write_isolated_nuget_config(nuget_config, feed_dir, cache_dir, feed_versions, upstream)
 
     written_files: list[Path] = []
     for index, block in enumerate(sample.type_blocks, start=1):
@@ -711,7 +586,7 @@ def write_consumer_project(
     written_files.append(program_file)
 
     refs_xml = "\n".join(
-        f'    <PackageReference Include="{xml_escape(pkg_id)}" Version="{xml_escape(ver)}" />'
+        f'    <PackageReference Include="{xml_escape(pkg_id)}" Version="[{xml_escape(ver)}]" />'
         for pkg_id, ver in package_refs
     )
     csproj = consumer_dir / f"{sample.consumer_name}.csproj"
@@ -784,22 +659,56 @@ def resolve_sample_references(
     return sorted(feed_versions.items())
 
 
+def check_restored_versions(
+    consumer_dir: Path, package_refs: list[tuple[str, str]], feed_versions: dict[str, str | None],
+):
+    """Reject NuGet substitution anywhere in the resolved graph before compiling."""
+    try:
+        assets = json.loads((consumer_dir / "obj/project.assets.json").read_text(encoding="utf-8-sig"))
+        libraries = assets["libraries"]
+        if not isinstance(libraries, dict):
+            raise ValueError("invalid libraries")
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise SampleError("D-PACKAGE", "missing or invalid obj/project.assets.json") from exc
+
+    verified = {name.casefold(): version for name, version in feed_versions.items()}
+    missing = {name.casefold() for name, _ in package_refs}
+    for key, metadata in libraries.items():
+        name, _, version = key.partition("/")
+        folded = name.casefold()
+        if folded not in verified:
+            continue
+        if verified[folded] is None:
+            raise SampleError("D-PACKAGE", f"restored {key} without a verified local version")
+        if not isinstance(metadata, dict) or metadata.get("type") != "package" or not versions_match(
+            version, verified[folded], allow_prerelease=True
+        ):
+            raise SampleError("D-PACKAGE", f"restored {key}, expected local package {name}/{verified[folded]}")
+        missing.discard(folded)
+    if missing:
+        raise SampleError("D-PACKAGE", f"missing restored local packages: {sorted(missing)}")
+
+
 def run_consumer_sample(
     sample: SampleGroup,
     feed_dir: Path,
     feed_versions: dict[str, str],
     tfm: str,
     *,
+    reserved_ids: tuple[str, ...] = (),
+    upstream: str = UPSTREAM,
     runner=subprocess.run,
 ) -> dict:
     """Restore, build, run, and compare stdout for one AD-9 sample in an isolated temp workspace."""
     package_refs = resolve_sample_references(sample, feed_versions)
+    # --project limits which archives are verified, never which IDs must stay local.
+    local_versions = dict.fromkeys(reserved_ids) | feed_versions
     with tempfile.TemporaryDirectory(prefix="hexalith-sample-") as tmp:
         tmp_path = Path(tmp)
         consumer_dir = tmp_path / "consumer"
         cache_dir = tmp_path / "packages"
         csproj, nuget_config, source_files = write_consumer_project(
-            consumer_dir, sample, tfm, package_refs, feed_dir, cache_dir
+            consumer_dir, sample, tfm, package_refs, feed_dir, cache_dir, local_versions, upstream
         )
         env = {
             **os.environ,
@@ -807,6 +716,13 @@ def run_consumer_sample(
             "DOTNET_NOLOGO": "1",
             "DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER": "1",
         }
+
+        # Environment overrides can otherwise add sources or package folders to a clean config.
+        for key in list(env):
+            if key.casefold() in {"nuget_fallback_packages", "restoresources", "restoreadditionalsources",
+                                  "restoreadditionalprojectsources", "restorefallbackfolders",
+                                  "restoreadditionalprojectfallbackfolders"}:
+                del env[key]
 
         restore_cmd = [
             "dotnet",
@@ -817,7 +733,7 @@ def run_consumer_sample(
             "--packages",
             str(cache_dir),
         ]
-        restore = runner(restore_cmd, cwd=str(consumer_dir), capture_output=True, text=True, env=env)
+        restore = _dotnet(runner, restore_cmd, consumer_dir, env=env)
         if restore.returncode != 0:
             detail = (restore.stderr or restore.stdout or "").strip()
             raise SampleError(
@@ -827,6 +743,8 @@ def run_consumer_sample(
                 line=sample.line,
             )
 
+        check_restored_versions(consumer_dir, package_refs, local_versions)
+
         build_cmd = [
             "dotnet",
             "build",
@@ -835,7 +753,7 @@ def run_consumer_sample(
             "Release",
             "--no-restore",
         ]
-        build = runner(build_cmd, cwd=str(consumer_dir), capture_output=True, text=True, env=env)
+        build = _dotnet(runner, build_cmd, consumer_dir, env=env)
         if build.returncode != 0:
             detail = (build.stderr or build.stdout or "").strip()
             raise SampleError(
@@ -845,16 +763,10 @@ def run_consumer_sample(
                 line=sample.line,
             )
 
-        run_cmd = [
-            "dotnet",
-            "run",
-            "--project",
-            str(csproj),
-            "--configuration",
-            "Release",
-            "--no-build",
-        ]
-        run_res = runner(run_cmd, cwd=str(consumer_dir), capture_output=True, text=True, env=env)
+        # Execute in the timed process itself so a timeout also stops the sample.
+        assembly = consumer_dir / "bin" / "Release" / tfm / f"{csproj.stem}.dll"
+        run_cmd = ["dotnet", "exec", str(assembly)]
+        run_res = _dotnet(runner, run_cmd, consumer_dir, env=env)
         if run_res.returncode != 0:
             detail = (run_res.stderr or run_res.stdout or "").strip()
             raise SampleError(
@@ -887,11 +799,10 @@ def run_consumer_sample(
 
 def has_section(markdown: str, heading_name: str) -> bool:
     """Return True when markdown contains the named heading outside code fences."""
-    try:
-        extract_section(markdown, heading_name)
-    except SampleError:
-        return False
-    return True
+    return any(
+        not isinstance(item, FencedBlock) and item.heading and item.sections[-1] == heading_name.casefold()
+        for item in scan_markdown(markdown)
+    )
 
 
 def collect_readme_targets(
@@ -943,6 +854,7 @@ def verify_samples(
     local_feed: Path | None = None,
     version: str | None = None,
     tfm: str | None = None,
+    upstream: str = UPSTREAM,
     extract_only: bool = False,
     runner=subprocess.run,
 ) -> dict:
@@ -954,12 +866,17 @@ def verify_samples(
         all_readmes=all_readmes,
     )
     all_samples: list[SampleGroup] = []
+    tools = []
     for rel_path, is_root, owner_pkg in readme_targets:
         full_path = repo_root / rel_path
         if not full_path.is_file():
             raise SampleError("D-QUICKSTART", f"README file not found: {rel_path}", file=rel_path)
         markdown = full_path.read_text(encoding="utf-8-sig")
         if not is_root and not explicit_readmes and section is None and not has_section(markdown, "Usage"):
+            continue
+        if (is_root and module_row and module_row.get("quickstarts") == ["Use the tool"]
+                and section in (None, "Use the tool")):
+            tools.append(extract_tool(markdown, module_row, rel_path))
             continue
         extracted = extract_samples(
             markdown,
@@ -974,7 +891,7 @@ def verify_samples(
         return {
             "mode": "extract-only",
             "passed": True,
-            "samples": [
+            "samples": tools + [
                 {
                     "sourceFile": s.source_file,
                     "section": s.section,
@@ -988,10 +905,10 @@ def verify_samples(
             ],
         }
 
-    resolved_tfm = resolve_target_framework(repo_root, tfm, runner=runner)
+    resolved_tfm = resolve_target_framework(repo_root, tfm, runner=runner) if all_samples else None
 
     with tempfile.TemporaryDirectory(prefix="hexalith-feed-") as temp_feed_str:
-        feed_dir = local_feed if local_feed is not None else Path(temp_feed_str)
+        feed_dir = Path(temp_feed_str) if pack or local_feed is None else local_feed
         expected_version = version
         expected_readmes: dict[str, str] = {}
 
@@ -1014,10 +931,16 @@ def verify_samples(
             expected_readmes = mapped_readme_paths(repo_root, projects)
 
         feed_versions = verify_feed_readmes(repo_root, feed_dir, expected_readmes, expected_version)
+        reserved_ids = tuple(module_row["packages"]["ids"]) if module_row and explicit_projects else ()
         results = [
-            run_consumer_sample(sample, feed_dir, feed_versions, resolved_tfm, runner=runner)
+            run_consumer_sample(sample, feed_dir, feed_versions, resolved_tfm, reserved_ids=reserved_ids,
+                                upstream=upstream, runner=runner)
             for sample in all_samples
         ]
+        if pack and local_feed is not None:
+            local_feed.mkdir(parents=True, exist_ok=True)
+            for archive in feed_dir.glob("*.nupkg"):
+                shutil.copyfile(archive, local_feed / archive.name)
 
     return {
         "mode": "pack-and-run" if pack else "local-feed-run",
@@ -1025,7 +948,7 @@ def verify_samples(
         "targetFramework": resolved_tfm,
         "localVersion": expected_version,
         "verifiedPackages": feed_versions,
-        "samples": results,
+        "samples": tools + results,
     }
 
 
@@ -1041,6 +964,7 @@ def main(argv=None):
     parser.add_argument("--project", type=Path, action="append", help="specific .csproj file(s) to pack (repeatable)")
     parser.add_argument("--local-feed", type=Path, help="directory containing .nupkg archives (or pack destination when combined with --pack)")
     parser.add_argument("--version", help="explicit local SemVer version to pack or expect")
+    parser.add_argument("--upstream", default=UPSTREAM, help="consumer restore source for external packages and targeting packs (default: NuGet.org)")
     parser.add_argument("--tfm", help="override consumer target framework (default: net<major>.0 from global.json)")
     parser.add_argument("--extract-only", action="store_true", help="validate AD-9 fence syntax without running dotnet or checking .nupkg files")
     parser.add_argument("--json", action="store_true", help="emit structured JSON output")
@@ -1054,7 +978,7 @@ def main(argv=None):
         if args.module:
             registry = json.loads(args.registry.read_text(encoding="utf-8"))
             module_row = select_publishers(registry, args.module)[0]
-            repo_root = args.repo if args.repo is not None else (ROOT / "references" / args.module)
+            repo_root = args.repo if args.repo is not None else repo_path(ROOT, args.module)
         else:
             repo_root = args.repo if args.repo is not None else Path.cwd()
 
@@ -1069,6 +993,7 @@ def main(argv=None):
             local_feed=args.local_feed,
             version=args.version,
             tfm=args.tfm,
+            upstream=args.upstream,
             extract_only=args.extract_only,
         )
     except (SampleError, VerificationError) as exc:

@@ -1,11 +1,13 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
@@ -25,6 +27,19 @@ def make_nupkg(path: Path, package_id: str, version: str, readme: str | None, me
         )
         if readme is not None and member:
             zf.writestr(member, readme)
+
+
+def write_assets(cmd, kwargs, libraries=None):
+    if cmd[1] != "restore":
+        return
+    if libraries is None:
+        refs = ElementTree.parse(cmd[2]).findall("./ItemGroup/PackageReference")
+        libraries = [ref.get("Include") + "/" + ref.get("Version").strip("[]") for ref in refs]
+    obj = Path(kwargs["cwd"]) / "obj"
+    obj.mkdir()
+    (obj / "project.assets.json").write_text(json.dumps({
+        "libraries": {key: {"type": "package"} for key in libraries},
+    }), encoding="utf-8")
 
 
 class VerifyReadmeSamplesTests(unittest.TestCase):
@@ -255,10 +270,11 @@ Hello Hexalith
                     observed["nuget_config"] = (cwd / "NuGet.Config").read_text(encoding="utf-8")
                     observed["csproj"] = (cwd / "SampleConsumer.csproj").read_text(encoding="utf-8")
                     observed["files"] = sorted(p.name for p in cwd.iterdir())
+                    write_assets(cmd, kwargs)
                     return subprocess.CompletedProcess(cmd, 0, stdout="restored\n", stderr="")
                 if cmd[1] == "build":
                     return subprocess.CompletedProcess(cmd, 0, stdout="built\n", stderr="")
-                if cmd[1] == "run":
+                if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout="Hello Hexalith\n", stderr="")
                 raise AssertionError(f"unexpected command: {cmd}")
 
@@ -272,25 +288,29 @@ Hello Hexalith
             self.assertEqual(report["targetFramework"], "net11.0")
             self.assertEqual(observed["files"], ["NuGet.Config", "Program.cs", "SampleConsumer.csproj", "SampleTypes1.cs"])
 
-            # Verify NuGet.Config clears sources and fallback folders and exposes ONLY the temp feed.
+            # Restore separates exact verified IDs from external packages and targeting packs.
             cfg = ElementTree.fromstring(observed["nuget_config"])
             sources = cfg.find("packageSources")
-            self.assertIsNotNone(sources.find("clear"))
+            self.assertEqual([node.tag for node in sources], ["clear", "add", "add"])
             adds = sources.findall("add")
-            self.assertEqual(len(adds), 1)
-            self.assertEqual(adds[0].get("value"), str(feed.resolve()))
-            self.assertNotIn("nuget.org", observed["nuget_config"].lower())
-            self.assertIsNotNone(cfg.find("fallbackPackageFolders/clear"))
+            self.assertEqual(len(adds), 2)
+            self.assertEqual({source.get("key"): source.get("value") for source in adds}, {
+                "local-sample-feed": str(feed.resolve()), "upstream": "https://api.nuget.org/v3/index.json",
+            })
+            self.assertEqual([node.tag for node in cfg.find("fallbackPackageFolders")], ["clear"])
 
             # Verify restore passes --packages <private cache> and csproj targets net11.0 at local version.
-            restore_cmd = observed["cmds"][0]
+            restore_cmd, _, exec_cmd = observed["cmds"]
+            assembly = Path(restore_cmd[2]).parent / "bin/Release/net11.0/SampleConsumer.dll"
+            self.assertEqual(exec_cmd, ["dotnet", "exec", str(assembly)])
             self.assertIn("--packages", restore_cmd)
             self.assertIn("<TargetFramework>net11.0</TargetFramework>", observed["csproj"])
-            self.assertIn('Include="Demo.Pkg" Version="0.0.0-sample.1"', observed["csproj"])
+            self.assertIn('Include="Demo.Pkg" Version="[0.0.0-sample.1]"', observed["csproj"])
 
             # Stdout mismatch fails cleanly.
             def mismatch_runner(cmd, **_kwargs):
-                if cmd[1] == "run":
+                write_assets(cmd, _kwargs)
+                if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout="Wrong Output\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
@@ -298,9 +318,11 @@ Hello Hexalith
                 samples.verify_samples(root, local_feed=feed, version="0.0.0-sample.1", runner=mismatch_runner)
             self.assertEqual(caught_diff.exception.rule, "D-QUICKSTART")
             self.assertIn("did not match expected text block", str(caught_diff.exception))
+            self.assertIn("-Hello Hexalith\n+Wrong Output", str(caught_diff.exception))
 
             # Build/compile error fails cleanly.
             def build_fail_runner(cmd, **_kwargs):
+                write_assets(cmd, _kwargs)
                 if cmd[1] == "build":
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="CS0103 error")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -331,13 +353,16 @@ Hello Hexalith
             seen_pack_versions = []
 
             def fake_pack_and_run(cmd, **_kwargs):
+                write_assets(cmd, _kwargs)
                 if cmd[1] == "pack":
                     out_dir = Path(cmd[cmd.index("--output") + 1])
                     ver = next(arg.split("=", 1)[1] for arg in cmd if arg.startswith("-p:PackageVersion="))
+                    self.assertIn("Release", cmd)
+                    self.assertIn("--no-restore", cmd)
                     seen_pack_versions.append(ver)
                     make_nupkg(out_dir / f"Demo.{ver}.nupkg", "Demo", ver, readme_text)
                     return subprocess.CompletedProcess(cmd, 0, stdout="packed\n", stderr="")
-                if cmd[1] == "run":
+                if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout="42\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
@@ -346,6 +371,73 @@ Hello Hexalith
             self.assertEqual(report["mode"], "pack-and-run")
             self.assertEqual(len(seen_pack_versions), 1)
             self.assertTrue(seen_pack_versions[0].startswith("0.0.0-sample."))
+            self.assertNotEqual(seen_pack_versions[0], samples.make_local_version())
+
+    def test_pack_destination_cannot_supply_a_stale_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Demo.csproj").write_text("<Project/>", encoding="utf-8")
+            md = "### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~"
+            (root / "README.md").write_text(md, encoding="utf-8")
+            destination = root / "export"
+            destination.mkdir()
+            stale = destination / "Demo.1.0.0.nupkg"
+            make_nupkg(stale, "Demo", "1.0.0", md)
+            with ZipFile(stale, "a") as archive:
+                archive.writestr("stale", "old code")
+
+            def runner(cmd, **kwargs):
+                if cmd[1] == "pack":
+                    out = Path(cmd[cmd.index("--output") + 1])
+                    self.assertNotEqual(out, destination)
+                    self.assertEqual(list(out.iterdir()), [])
+                    self.assertIn("-p:PackageVersion=1.0.0", cmd)
+                    if produce:
+                        make_nupkg(out / stale.name, "Demo", "1.0.0", md)
+                write_assets(cmd, kwargs)
+                return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+            def run():
+                return samples.verify_samples(root, pack=True, local_feed=destination, version="1.0.0",
+                                              tfm="net11.0", runner=runner)
+
+            produce = False
+            with self.assertRaisesRegex(samples.SampleError, "missing .nupkg"):
+                run()
+            produce = True
+            self.assertTrue(run()["passed"])
+            with ZipFile(stale) as archive:
+                self.assertNotIn("stale", archive.namelist())
+
+    def test_selected_project_reserves_omitted_module_ids_and_rejects_unverified_transitives(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "A.csproj").write_text("<Project/>", encoding="utf-8")
+            md = "### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~"
+            (root / "README.md").write_text(md, encoding="utf-8")
+            module = {"packages": {"ids": ["A", "B"], "count": 2, "projectReadmes": []}}
+            for name in ("A", "B"):
+                make_nupkg(root / f"{name}.1.0.0.nupkg", name, "1.0.0", md)
+            graph = ["A/1.0.0"]
+
+            def runner(cmd, **kwargs):
+                if cmd[1] == "restore":
+                    config = ElementTree.parse(cmd[cmd.index("--configfile") + 1])
+                    local = config.find('./packageSourceMapping/packageSource[@key="local-sample-feed"]')
+                    self.assertEqual({entry.get("pattern") for entry in local}, {"A", "B"})
+                    write_assets(cmd, kwargs, graph)
+                else:
+                    self.assertEqual(graph, ["A/1.0.0"])
+                return subprocess.CompletedProcess(cmd, 0, stdout="ok", stderr="")
+
+            def run():
+                return samples.verify_samples(root, module_row=module, explicit_projects=[Path("A.csproj")],
+                                              local_feed=root, tfm="net11.0", runner=runner)
+
+            self.assertEqual(run()["verifiedPackages"], {"A": "1.0.0"})
+            graph.append("b/1.0.0")
+            with self.assertRaisesRegex(samples.SampleError, "without a verified local version"):
+                run()
 
     def test_cli_extract_only_passes_and_fails_with_expected_exit_codes(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -560,7 +652,8 @@ dotnet add package Pkg.Orphan
             outputs = iter(["1\n", "2\n"])
 
             def fake_runner(cmd, **_kwargs):
-                if cmd[1] == "run":
+                write_assets(cmd, _kwargs)
+                if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout=next(outputs), stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
@@ -604,10 +697,212 @@ dotnet add package Pkg.Orphan
             )
         self.assertEqual(caught.exception.rule, "D-PACKAGE")
 
+    def test_module_cli_defaults_to_shared_checkout_and_honors_override(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "README.md").write_text(
+                "### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~", encoding="utf-8"
+            )
+            for extra in ([], ["--repo", str(root)]):
+                with patch.object(samples, "repo_path", return_value=root) as resolve, contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(samples.main(["--module", "Hexalith.Commons", "--extract-only", *extra]), 0)
+                    if extra:
+                        resolve.assert_not_called()
+                    else:
+                        resolve.assert_called_once_with(samples.ROOT, "Hexalith.Commons")
+
+    def test_scanner_keeps_install_commands_and_prompt_rules_consistent(self):
+        for root, title in ((True, "### Use the package"), (False, "## Usage")):
+            for command in ("dotnet add package", "dotnet add Demo.csproj package", "dotnet package add"):
+                with self.subTest(root=root, command=command):
+                    md = f"""<!--
+{title}
+~~~sh
+dotnet add package Hidden
+~~~
+-->
+## Quickstart
+{title}
+```inline```
+~~~sh
+# dotnet add package Comment
+`dotnet package add Inline`
+{command} Demo.Core # dotnet package add Ignore
+~~~
+~~~csharp
+record Demo();
+~~~
+~~~csharp
+Console.WriteLine(1);
+~~~
+In a command prompt, expect the following.
+~~~text
+1
+~~~
+~~~text
+
+{samples.PROMPT_PREFIX}
+Run it.
+~~~
+"""
+                    group, = samples.extract_samples(md, is_root=root)
+                    self.assertEqual(group.install_packages, ("Demo.Core",))
+                    self.assertTrue(group.has_prompt)
+                    self.assertEqual(len(group.type_blocks), 1)
+                    self.assertEqual(group.expected_output, "1")
+                    for bad in (md.replace(samples.PROMPT_PREFIX, samples.PROMPT_PREFIX + " More"),
+                                md.replace("~~~text\n1\n~~~\n", ""), md.rstrip()[:-3]):
+                        with self.assertRaises(samples.SampleError):
+                            samples.extract_samples(bad, is_root=root)
+
+    def test_all_publisher_shapes_match_working_and_pinned_project_inventory(self):
+        registry = json.loads((samples.ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))
+        publishers = samples.select_publishers(registry)
+        count = 0
+        for row in publishers:
+            with self.subTest(module=row["name"]), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / ".git").mkdir()
+                source = row["packages"]["inventorySource"]
+                projects = {}
+                for name in row["packages"]["ids"]:
+                    folder = "tests" if name == "Hexalith.Works.Testing" else "src/libraries"
+                    projects[name] = f"{folder}/{name}/{name}.csproj"
+                files = dict.fromkeys(projects.values(), "<Project><IsPackable>true</IsPackable></Project>")
+                if source in samples.MANIFESTS:
+                    files[source] = json.dumps({"packages": [
+                        {"id": name, "project": path} for name, path in projects.items()
+                    ]})
+                for path, content in files.items():
+                    (root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / path).write_text(content, encoding="utf-8")
+
+                def git(repo, verb, *args):
+                    if verb == "cat-file":
+                        return "commit" if args[0] == "-t" else files[args[-1].split(":")[1]]
+                    if "--name-only" in args:
+                        return ""
+                    paths = args[args.index("--") + 1:]
+                    return "".join(f"100644 blob abcd\t{path}\0" for path in files
+                                   if path in paths or path.split("/")[0] in paths)
+
+                with patch("registry_sources.git", side_effect=git):
+                    for revision in (None, row["packages"]["ownerConfirmation"]["sourceRevision"]):
+                        actual = samples.discover_packable_projects(root, module_row=row, revision=revision)
+                        self.assertEqual(actual, projects)
+                count += len(actual)
+                (root / next(iter(projects.values()))).unlink()
+                with self.assertRaises(samples.SampleError):
+                    samples.discover_packable_projects(root, module_row=row)
+        self.assertEqual((len(publishers), count), (16, 103))
+
+    def test_tool_publishers_require_install_command_output_and_both_archives_without_dotnet(self):
+        registry = json.loads((samples.ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))
+        for module, tool in (("Hexalith.Builds", "hexalith-module"), ("Hexalith.McpCli", "hexalith")):
+            with self.subTest(module=module), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                row, = samples.select_publishers(registry, module)
+                install = "dotnet tool install --global " + row["packages"]["primary"]
+                first = tool + " --version"
+                output = "~~~text\n1.2.3\n~~~"
+                md = f"### Use the tool\n~~~sh\n{install}\n{first}\n~~~\n{output}\n"
+                package = row["packages"]["primary"]
+                with_path = md.replace(install, f'dotnet tool install --tool-path "my tools" {package}')
+                self.assertEqual(samples.extract_tool(with_path, row, "README.md")["installPackages"], [package])
+                for other in (f"Other.Tool --tool-path {package}", f"--tool-path {package} Other.Tool"):
+                    with self.assertRaises(samples.SampleError):
+                        samples.extract_tool(md.replace(install, "dotnet tool install " + other), row, "README.md")
+                for omitted in (install, first, output, "1.2.3"):
+                    (root / "README.md").write_text(md.replace(omitted, ""), encoding="utf-8")
+                    with self.assertRaises(samples.SampleError):
+                        samples.verify_samples(root, module_row=row, extract_only=True)
+                (root / "README.md").write_text(md, encoding="utf-8")
+                for package in row["packages"]["ids"]:
+                    make_nupkg(root / f"{package}.nupkg", package, "1.2.3", md)
+                report = samples.verify_samples(root, module_row=row, local_feed=root, runner=self.fail)
+                self.assertEqual(set(report["verifiedPackages"]), set(row["packages"]["ids"]))
+                self.assertEqual(report["samples"][0]["firstCommand"], first)
+                (root / f"{package}.nupkg").unlink()
+                with self.assertRaisesRegex(samples.SampleError, "missing .nupkg"):
+                    samples.verify_samples(root, module_row=row, local_feed=root, runner=self.fail)
+
+    def test_consumer_mapping_cache_and_resolved_graph(self):
+        group, = samples.extract_samples(
+            "### Use the package\n~~~sh\ndotnet package add A\n~~~\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~"
+        )
+        versions = dict.fromkeys(("A", "B", "D"), "1.0.0-sample.1")
+        upstream = "https://example.invalid/v3?a=b&c=d"
+        caches = set()
+        calls = []
+
+        def runner(cmd, **kwargs):
+            calls.append(cmd[1])
+            if cmd[1] == "restore":
+                cache = Path(cmd[cmd.index("--packages") + 1])
+                self.assertEqual(str(cache), kwargs["env"]["NUGET_PACKAGES"])
+                self.assertNotIn("NUGET_FALLBACK_PACKAGES", kwargs["env"])
+                self.assertNotIn("RestoreSources", kwargs["env"])
+                self.assertNotIn("RestoreFallbackFolders", kwargs["env"])
+                self.assertNotIn(cache, caches)
+                caches.add(cache)
+                self.assertEqual(list(cache.iterdir()), [])
+                config = ElementTree.parse(cmd[cmd.index("--configfile") + 1])
+                self.assertEqual(config.find("./config/add").get("value"), str(cache))
+                self.assertEqual(config.find('./packageSources/add[@key="upstream"]').get("value"), upstream)
+                self.assertEqual({
+                    node.get("key"): [p.get("pattern") for p in node]
+                    for node in config.findall("./packageSourceMapping/packageSource")
+                }, {"local-sample-feed": ["A", "B", "D"], "upstream": ["*"]})
+                refs = ElementTree.parse(cmd[2]).findall("./ItemGroup/PackageReference")
+                self.assertEqual([ref.attrib for ref in refs], [{"Include": "A", "Version": "[1.0.0-sample.1]"}])
+                if graph is not None:
+                    write_assets(cmd, kwargs, graph)
+            return subprocess.CompletedProcess(cmd, 0, stdout="ok\n", stderr="")
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {
+            "NUGET_PACKAGES": temp, "NUGET_FALLBACK_PACKAGES": temp,
+            "RestoreSources": "inherited", "RestoreFallbackFolders": temp,
+        }):
+            (Path(temp) / "host-package").touch()
+            def run():
+                return samples.run_consumer_sample(group, Path(temp), versions, "net10.0",
+                                                   runner=runner, upstream=upstream)
+
+            graph = ["a/1.0.0-sample.1", "b/1.0.0-SAMPLE.1+local", "C/3.0.0"]
+            for _ in range(2):
+                self.assertEqual(run()["targetFramework"], "net10.0")
+            self.assertEqual(len(caches), 2)
+            for graph in (None, [], ["A/1.0.0-sample.1", "B/2.0.0"], ["A/2.0.0"]):
+                with self.subTest(graph=graph):
+                    calls.clear()
+                    with self.assertRaisesRegex(samples.SampleError, "D-PACKAGE"):
+                        run()
+                    self.assertEqual(calls, ["restore"])
+
+    def test_dotnet_timeouts_stop_each_phase(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Demo.csproj").write_text("<Project/>", encoding="utf-8")
+            md = "### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~"
+            (root / "README.md").write_text(md, encoding="utf-8")
+
+            def runner(cmd, **kwargs):
+                self.assertGreater(kwargs["timeout"], 0)
+                if cmd[1] == phase:
+                    raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+                if cmd[1] == "pack":
+                    ver = next(a.split("=")[1] for a in cmd if a.startswith("-p:Version="))
+                    make_nupkg(Path(cmd[cmd.index("--output") + 1]) / "Demo.nupkg", "Demo", ver, md)
+                write_assets(cmd, kwargs)
+                return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
+
+            for phase in ("--version", "pack", "restore", "build", "exec"):
+                with self.subTest(phase=phase), self.assertRaisesRegex(samples.SampleError, phase + " timed out"):
+                    samples.verify_samples(root, pack=True, runner=runner)
+
     def test_cli_json_emits_structured_json_on_unexpected_errors(self):
         out = io.StringIO()
         err = io.StringIO()
-        from unittest.mock import patch
 
         with (
             patch.object(samples, "verify_samples", side_effect=OSError("boom")),

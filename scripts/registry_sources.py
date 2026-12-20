@@ -3,7 +3,7 @@ import json
 import os
 import re
 import subprocess
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
 DOCS = "Hexalith.Docs"
@@ -29,6 +29,15 @@ CI_CONFIG = ".github/hexalith-ci.json"
 COPILOT = ".github/copilot-instructions.md"
 MANIFESTS = {"tools/release-packages.json", "eng/release-packages.json"}
 RULE = re.compile(r"\bD-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*\b")
+
+
+def repo_path(root: Path, name: str) -> Path:
+    resolved = root.resolve()
+    if name == DOCS:
+        return resolved
+    if name == EXTERNAL:
+        return resolved.parent / "bmadskills"
+    return resolved / "references" / name
 
 
 def git_bytes(repo, *args):
@@ -356,13 +365,10 @@ def cicd_adopted(row, tree):
 
 def check_source(root, row, revision, files, rules, *, preview_root=None):
     name = row["name"]
-    repo = root / "references" / name
+    repo = repo_path(root, name)
     rule_files = set()
     if name == DOCS:
-        repo = root
         rule_files.update(DOCS_CHECKERS)
-    elif name == EXTERNAL:
-        repo = root.parent / "bmadskills"
     elif name == "Hexalith.Builds":
         rule_files.add(CHECKER)
     elif name == "Hexalith.AI.Tools":

@@ -114,13 +114,18 @@ The primary package and quickstart selections are editorial proposals until appr
 
 Review the README in GitHub's Markdown preview and follow every changed link. For a package README, inspect the README file selected by the package's nuspec and run the displayed example in a fresh consumer project against packages built from the same source.
 
-To validate README sample fence ordering (`csharp` blocks followed directly by one non-prompt expected-output `text` block, with any quickstart prompt after the output), pack a unique local version into an isolated temporary feed, verify every `.nupkg` `<readme>` entry, and execute the sample in a `<clear />`-only consumer targeting the SDK major from `global.json`, run:
+Use `--extract-only` for an offline check of example structure. Group consecutive `csharp` blocks before one `text` block with the expected output. Put an optional prompt in a separate `text` block after the output. Select a tool-only publisher with `--module`. The verifier checks “Use the tool” for an install command, the first invocation and expected output. Run that command separately to confirm the tool works.
 
 ```sh
 python3 scripts/verify_readme_samples.py --repo <repo-path> --extract-only
+python3 scripts/verify_readme_samples.py --module Hexalith.McpCli --extract-only
 python3 scripts/verify_readme_samples.py --repo <repo-path> --pack
 python3 scripts/verify_readme_samples.py --module Hexalith.Commons --local-feed <feed-dir>
 ```
+
+Restore the publisher projects with `dotnet restore` in their checkout before using `--pack`. The verifier runs `dotnet pack --no-restore` in Release configuration at a unique local version in a fresh temporary feed. Combine `--pack` with `--local-feed <feed-dir>` to export the new archives after verification. The verifier compares each archive’s declared README with its mapped source before running the examples. Consumers target the repository SDK major by default, for example `net11.0` on SDK 11. Pass `--tfm net10.0` to test another framework with its runtime installed.
+
+Each consumer starts with an empty private `NUGET_PACKAGES` cache. Restore clears inherited sources and fallback folders. It uses only `local-sample-feed` for every verified package ID, including transitive dependencies, and NuGet.org for external dependencies and framework targeting packs. Set `--upstream <url-or-directory>` to replace NuGet.org. Consumer restore can contact that source even with `--local-feed`. Missing or substituted local versions fail verification before the sample runs.
 
 Once the maintainer starts a release, compare the listed stable NuGet package archives against the mapped READMEs at each confirmed Git revision across all confirmed publishers:
 

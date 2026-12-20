@@ -130,6 +130,7 @@ references = [
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "evidence — _bmad-output/initiative-docs/launch-ledger.md",
 ]
+notes = ["For stage 3, pack previously restored Release projects with --no-restore and check resolved local versions in project.assets.json before building. Source mapping alone allowed a higher local transitive version during the Docs smoke test."]
 
 [[entry]]
 id = 7

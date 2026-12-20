@@ -16,7 +16,7 @@ from markdown_utils import (
     FencedBlock, INLINE_CODE_RE, PROMPT_PREFIX, VisibleLine, is_prompt, scan_markdown, visible_lines,
 )
 from registry_sources import (
-    CI_CONFIG, DOCS, EXTERNAL, DocsWorkingTree, GitTree, cicd_adopted, docs_inputs, reject_symlinks, source_pins,
+    CI_CONFIG, DOCS, DocsWorkingTree, GitTree, cicd_adopted, docs_inputs, reject_symlinks, repo_path, source_pins,
 )
 from validate_registry import ROOT, navigation, relative_file
 
@@ -179,15 +179,6 @@ class RepoConfig:
     profile: str
     suppressions: tuple[Suppression, ...]
     findings: tuple[Finding, ...]
-
-
-def repo_path(root: Path, name: str) -> Path:
-    resolved = root.resolve()
-    if name == DOCS:
-        return resolved
-    if name == EXTERNAL:
-        return resolved.parent / "bmadskills"
-    return resolved / "references" / name
 
 
 def open_tree(repo: Path, revision: str) -> GitTree:

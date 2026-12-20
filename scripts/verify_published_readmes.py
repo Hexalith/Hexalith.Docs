@@ -14,7 +14,7 @@ from urllib import error, parse, request
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
-from registry_sources import GitTree, git, git_bytes
+from registry_sources import GitTree, git, git_bytes, repo_path
 
 ROOT = Path(__file__).resolve().parents[1]
 NUGET = "https://api.nuget.org/v3/registration5-gz-semver2"
@@ -145,6 +145,13 @@ def latest_stable(package_id):
     raise VerificationError("no listed stable version (prereleases excluded)")
 
 
+def _readme_key(path):
+    path = path.replace("\\", "/").lstrip("/")
+    while path.startswith("./"):
+        path = path[2:]
+    return path.casefold()
+
+
 def inspect_nupkg(payload, package_id=None, expected_version=None, *, allow_prerelease=False):
     """Extract and verify nuspec identity, version, and README bytes from a .nupkg archive."""
     with ZipFile(io.BytesIO(payload)) as archive:
@@ -171,11 +178,13 @@ def inspect_nupkg(payload, package_id=None, expected_version=None, *, allow_prer
         else:
             if version_key(actual_version) is None:
                 raise VerificationError("package version is not a stable numeric version")
-        member = metadata.findtext("{*}readme", "").strip().replace("\\", "/").lstrip("/")
-        if not member:
+        target = _readme_key(metadata.findtext("{*}readme", "").strip())
+        if not target:
             raise VerificationError("package .nuspec has no README declaration (D-PACKAGE)")
-        if archive.namelist().count(member) != 1:
+        matches = [name for name in archive.namelist() if _readme_key(name) == target]
+        if len(matches) != 1:
             raise VerificationError("missing or ambiguous .nuspec README target (D-PACKAGE)")
+        member = matches[0]
         with archive.open(member) as stream:
             content = read_limited(stream, 4 * MIB)
         return NupkgReadme(
@@ -645,7 +654,7 @@ def main(argv=None):
         shared_feed_index = scan_local_feed(args.local_feed) if args.local_feed is not None else None
         results = []
         for row in publishers:
-            repo_dir = args.repo_root if args.repo_root is not None else ROOT / "references" / row["name"]
+            repo_dir = args.repo_root if args.repo_root is not None else repo_path(ROOT, row["name"])
             result = evaluate_module(
                 row,
                 repo_dir,

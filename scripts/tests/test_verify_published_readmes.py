@@ -106,6 +106,45 @@ class PublishedReadmeTests(unittest.TestCase):
         with self.assertRaisesRegex(verify.VerificationError, "package version"):
             verify.inspect_nupkg(archive(version="0.0.0-sample.1"), "Example", "0.0.0-sample.2", allow_prerelease=True)
 
+    def test_nuspec_readme_path_matches_one_normalized_archive_entry(self):
+        def payload(*entries):
+            stream = io.BytesIO(archive(member="././readme.md", readme=None))
+            with ZipFile(stream, "a") as package:
+                for entry in entries:
+                    package.writestr(entry, "current")
+            return stream.getvalue()
+
+        inspected = verify.inspect_nupkg(payload("README.md"))
+        self.assertEqual(inspected.nuspec_readme, "README.md")
+        self.assertEqual(inspected.content, b"current")
+        for entries in [("docs/README.md",), ("README.md", "readme.md"), ("README.md", "./README.md")]:
+            with self.subTest(entries=entries), self.assertRaisesRegex(verify.VerificationError, "README target"):
+                verify.inspect_nupkg(payload(*entries))
+
+    def test_mixed_stable_versions_withhold_receipt_and_explicit_version_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = init_sample_git_repo(root, {"README.md": b"current"})
+            module = sample_module("Sample", ["One", "Two"], sha)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps({"modules": [module]}), encoding="utf-8")
+            versions = {"One": "1.0.0", "Two": "2.0.0"}
+            args = ["--module", "Sample", "--registry", str(registry), "--json"]
+            for extra, code in (([], 0), (["--version", "1.0.0"], 1)):
+                with (
+                    patch.object(verify, "repo_path", return_value=root) as resolve,
+                    patch.object(verify, "latest_stable", side_effect=lambda pid: (versions[pid], pid)),
+                    patch.object(verify, "download", side_effect=lambda pid, limit: archive(
+                        "current", package_id=pid, version=versions[pid]
+                    )),
+                    contextlib.redirect_stdout(io.StringIO()) as out,
+                ):
+                    self.assertEqual(verify.main(args + extra), code)
+                    resolve.assert_called_once_with(verify.ROOT, "Sample")
+                result = json.loads(out.getvalue())["modules"][0]
+                self.assertEqual(result["verifiedCount"], 2 - code)
+                self.assertIsNone(result["candidateReceipt"])
+
     def test_registry_count_and_overrides(self):
         root = Path("references/Sample")
         module = {
