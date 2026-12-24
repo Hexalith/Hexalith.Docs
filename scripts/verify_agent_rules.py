@@ -24,6 +24,7 @@ from docs_paired_check import (
     run_paired_check,
     should_fail,
 )
+from markdown_utils import visible_lines
 from registry_sources import DOCS, RULE, STANDARD, GitTree, docs_inputs, source_pins
 from validate_registry import ROOT, navigation, rule_catalog
 
@@ -34,6 +35,10 @@ ENTRY_POINTS: tuple[str, ...] = (
 )
 AI_TOOLS_REPO = "Hexalith.AI.Tools"
 LLM_INSTRUCTIONS_FILE = "hexalith-llm-instructions.md"
+BASELINE_PATHS = {
+    AI_TOOLS_REPO: LLM_INSTRUCTIONS_FILE,
+    DOCS: f"<workspace>/references/{AI_TOOLS_REPO}/{LLM_INSTRUCTIONS_FILE}",
+}
 MAX_DOC_RULES_LINES = 100
 
 CICD_BEGIN_RE = re.compile(r"^<!--\s*hexalith-cicd:begin\s*-->$")
@@ -354,7 +359,8 @@ def check_ai_tools_doc_rules(ai_tree: GitTree, catalog_rules: set[str]) -> tuple
         return findings, info
 
     doc_file = doc_candidates[0]
-    doc_text = normalize_text(ai_tree.read(doc_file))
+    doc_text = ai_tree.read(doc_file)
+    # Normalization drops one newline, which can hide a final blank line.
     doc_lines = doc_text.splitlines()
     info["docRulesFile"] = doc_file
     info["docRulesLines"] = len(doc_lines)
@@ -456,6 +462,16 @@ def check_repo_entry_points(
     has_cicd = False
     marker_error = False
 
+    if repo_name == DOCS and LLM_INSTRUCTIONS_FILE in tree.files:
+        findings.append(Finding(
+            repository=repo_name,
+            file=LLM_INSTRUCTIONS_FILE,
+            line=1,
+            rule="D-ENFORCEMENT",
+            level="fail",
+            hint="Remove the Docs root baseline so all three entry points use the pinned Hexalith.AI.Tools baseline.",
+        ))
+
     for path in ENTRY_POINTS:
         if path not in tree.files:
             findings.append(Finding(
@@ -486,6 +502,21 @@ def check_repo_entry_points(
         findings.extend(bmad_errors)
 
         baselines[path] = stripped_both
+        # The canonical instructions give literal paths, including inline code.
+        # Three identical files can all point at the wrong baseline.
+        target = BASELINE_PATHS.get(repo_name)
+        if target and not any(
+            f"`{target}`" in line for line in visible_lines(stripped_both)
+            if not line.startswith(("    ", "\t")) and not REF_DEF_RE.match(line)
+        ):
+            findings.append(Finding(
+                repository=repo_name,
+                file=path,
+                line=_baseline_section_line(norm),
+                rule="D-ENFORCEMENT",
+                level="fail",
+                hint=f"Include the visible baseline path `{target}` in the shared instructions.",
+            ))
         kept_lines_by_file[path] = _trim_numbered_lines(kept_lines)
         bmad_blocks_by_file[path] = tuple(bmad_blocks)
         if bmad_lines:

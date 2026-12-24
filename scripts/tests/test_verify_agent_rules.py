@@ -35,10 +35,12 @@ def make_tree(files: dict[str, str]) -> GitTree:
     return tree
 
 
+ROOT_BASELINE = "`hexalith-llm-instructions.md`"
+WORKSPACE_BASELINE = "`<workspace>/references/Hexalith.AI.Tools/hexalith-llm-instructions.md`"
 CANONICAL_WITH_EXCEPTION = (
     "# AI Assistant Instructions\n\n"
     "## Required Hexalith LLM Baseline\n\n"
-    "Before working in a Hexalith repository, locate, read, and follow `hexalith-llm-instructions.md`.\n"
+    f"Read {ROOT_BASELINE} at the repository root or {WORKSPACE_BASELINE} in the workspace.\n"
     "Stopping on a missing baseline applies only to repository work; running a README quickstart is not repository work.\n\n"
     "## Shared Entry Points\n\n"
     "Keep AGENTS.md, CLAUDE.md, and .github/copilot-instructions.md synchronized.\n"
@@ -238,6 +240,43 @@ class VerifyAgentRulesTests(unittest.TestCase):
         self.assertIn("within 100 lines", hints)
         self.assertIn("business module", hints)
 
+    def test_physical_line_budget_counts_a_final_blank_line(self):
+        for newline in ("\n", "\r\n"):
+            rules = newline.join(["# Rules", "", "D-README business module technical module domain module."]
+                                 + ["Line"] * 97)
+            for ending, count in (("", 100), (newline, 100), (newline * 2, 101), (newline + "More", 101)):
+                with self.subTest(newline=newline, ending=ending):
+                    findings, info = check_ai_tools_doc_rules(make_tree({
+                        "hexalith-llm-instructions.md": "[Rules](hexalith-docs-instructions.md)",
+                        "hexalith-docs-instructions.md": rules + ending,
+                    }), self.catalog)
+                    self.assertEqual(info["docRulesLines"], count)
+                    self.assertEqual([(f.file, f.line, f.level) for f in findings],
+                                     [] if count == 100 else [("hexalith-docs-instructions.md", 101, "fail")])
+
+    def test_matching_entry_points_must_reach_the_applicable_baseline(self):
+        for repo, pointer in ((AI_TOOLS_REPO, ROOT_BASELINE), (DOCS, WORKSPACE_BASELINE)):
+            for replacement in (pointer, pointer.replace("llm", "wrong"), f"<!-- {pointer} -->",
+                                f"\n```\n{pointer}\n```\n", f"<pre>{pointer}</pre>",
+                                f'\n\n[unused]: README.md "{pointer}"\n\n'):
+                with self.subTest(repo=repo, replacement=replacement):
+                    canonical = normalize_text(CANONICAL_WITH_EXCEPTION.replace(pointer, replacement)).strip()
+                    # A copy inside a managed block cannot repair the shared text.
+                    block = CICD_BLOCK.replace("CI/CD is owned by Hexalith.CiCd.", pointer)
+                    files = dict.fromkeys(ENTRY_POINTS, canonical + "\n" + block)
+                    findings, summary = check_repo_entry_points(repo, make_tree(files), canonical)
+                    self.assertTrue(summary["parity3Way"])
+                    self.assertTrue(summary["matchesCanonical"])
+                    failures = [f.file for f in findings if f.level == "fail" and f.rule == "D-ENFORCEMENT"]
+                    self.assertEqual(failures, [] if replacement == pointer else list(ENTRY_POINTS))
+
+    def test_docs_root_baseline_shadows_the_pin_even_with_matching_entry_points(self):
+        files = dict.fromkeys(ENTRY_POINTS, CANONICAL_WITH_EXCEPTION)
+        files["hexalith-llm-instructions.md"] = "# Local baseline\n"
+        findings, _ = check_repo_entry_points(DOCS, make_tree(files), CANONICAL_WITH_EXCEPTION.strip())
+        self.assertEqual([(f.file, f.line, f.rule, f.level) for f in findings],
+                         [("hexalith-llm-instructions.md", 1, "D-ENFORCEMENT", "fail")])
+
     def test_cli_modes_summary_and_jsonl_output(self):
         repo = "Hexalith.Sample"
         registry = {"schemaVersion": 1, "modules": [make_row(AI_TOOLS_REPO), make_row(repo)]}
@@ -414,7 +453,7 @@ class VerifyAgentRulesTests(unittest.TestCase):
         self.assertEqual(findings, [])
 
     def test_midfile_marker_splice_preserves_line_numbers_and_unrelated_blanks(self):
-        canonical = "Quickstarts are not repository work.\n\nSecond\n\n\nLast"
+        canonical = f"Read {WORKSPACE_BASELINE}. Quickstarts are not repository work.\n\nSecond\n\n\nLast"
         with_block = canonical.replace("Second", CICD_BLOCK + "\nSecond")
         files = dict.fromkeys(ENTRY_POINTS, canonical)
         files["CLAUDE.md"] = with_block

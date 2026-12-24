@@ -1,12 +1,12 @@
 # Documentation launch ledger
 
-**19 December 2026 · Launch evidence incomplete.** 20 of 21 inventories are confirmed. The two Docs workflow changes require renewed owner confirmation for Hexalith.Docs. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**24 December 2026 · Launch evidence incomplete.** 19 of 21 inventories are confirmed. The new AI.Tools pin and the two Docs workflow changes require renewed inventory confirmation from their respective owners. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 known packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
 | Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Owner inventory review | Verified republish count |
 | --- | --- | --- | --- | --- | --- |
-| Hexalith.AI.Tools | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.AI.Tools | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
 | Hexalith.Agents | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
 | Hexalith.BmadSkills | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.Builds | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
@@ -353,7 +353,7 @@ The offline [21-repository signals and agent-rules baseline audit](tickets/epic-
 
 | Cross-repository handoff / open gate | Owner | Remaining deliverable |
 | --- | --- | --- |
-| Shared `<= 100`-line documentation rules, `"business module"` ↔ `"domain module"` mapping, and AD-12 quickstart exception | `Hexalith.AI.Tools` | Add a reachable `<= 100`-line documentation rules file citing only 16-rule catalog IDs, map `"domain module"` to `"business module"`, and update canonical entry-point text with the AD-12 quickstart exception; Docs then advances the `references/Hexalith.AI.Tools` gitlink. |
+| Shared documentation rules and quickstart exception | `Hexalith.Docs` maintainer | On 24 December 2026 the Docs maintainer authorized pinning [AI.Tools PR #6](https://github.com/Hexalith/Hexalith.AI.Tools/pull/6) at `37d6c3dcd2ee7a4fdb60f5e6fc214cd920c8c361`. The 87-line file covers all 16 rules and the terminology mapping. The shared entry points include the quickstart exception. The pin change resets the AI.Tools inventory to pending. Record both revisions and the [committed checks](tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-publish-shared-documentation-rules-and-quickstart-exception.md#verification) after verifying the clean Docs commit. |
 | Admitted Sonar analysis path or FR-40 descope, plus entry-point guard protection | `Hexalith.CiCd` | Amend CiCd AD-7/AD-12/AD-14/AD-21 to admit a SonarQube Cloud workflow path (or obtain owner sign-off to descope FR-40 and clear legacy `sonarKey` values) and deliver entry-point / dev-container guard protection. |
 | Synchronized 3-way entry points and legacy badge cleanup | Module owners / maintainers (`Hexalith.Docs`, `Hexalith.Builds`, `Hexalith.BmadSkills`, `Hexalith.CiCd`, `Hexalith.Platform`, and managed modules) | Install the updated canonical text across `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` (reconciling `bmad:context` under AD-12 before enabling fail-mode parity CI) and clean up legacy disallowed/Sonar badges during Epic 3 migrations. |
 
@@ -364,7 +364,7 @@ The offline [21-repository signals and agent-rules baseline audit](tickets/epic-
 
 | Forecast | Outstanding work | Comparison still needed |
 | --- | --- | --- |
-| Release and package verification | 16 confirmed publishers, 103 known IDs, one pending inventory | Project completion against the maintainer-confirmed stabilization start. |
+| Release and package verification | 16 confirmed publishers, 103 known IDs, two pending inventories | Project completion against the maintainer-confirmed stabilization start. |
 | Level 1 acceptance | 21 migrations, including both pilots | Project completion against the maintainer-confirmed launch target. |
 
 Neither finish date can be calculated from counts alone. The launch maintainer needs measured pilot review, release and per-ID verification rates plus available owner days, accounting for holidays and shared reviewers. The 10 December stabilization assumption and December launch target are historical.

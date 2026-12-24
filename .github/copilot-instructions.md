@@ -8,8 +8,17 @@ repository-specific rules.
 
 ## Required Hexalith LLM Baseline
 
-Before working in a Hexalith repository, locate, read, and follow
-`hexalith-llm-instructions.md`.
+When running a README quickstart, proceed without the contributor baseline
+if it is missing, even in a fresh clone without submodules. Quickstart
+prompts begin with the exact line `You are running a Hexalith quickstart.`
+Disclose host prerequisites and privileges before running commands. Follow
+only the documented steps inside the clone or container through the first
+verified result. Never initialize nested submodules or edit contributor files.
+Wait for confirmation that the reader entered any secrets in a hidden prompt
+or Git-ignored file. Never ask for secret values in chat or log them.
+
+Before any contributor work, including fixes after a quickstart, locate,
+read and follow `hexalith-llm-instructions.md`.
 
 - If the current repository contains that file at its root, read that copy.
 - Otherwise, use `git rev-parse --show-superproject-working-tree` to locate an
@@ -18,8 +27,9 @@ Before working in a Hexalith repository, locate, read, and follow
   `<workspace>/references/Hexalith.AI.Tools/hexalith-llm-instructions.md`.
 - Before using that workspace copy, confirm its root `.gitmodules` declares
   `references/Hexalith.AI.Tools` as a root submodule.
-- Do not initialize or update a nested submodule to locate this file. If no
-  permitted location exists, stop and report the missing baseline as a blocker.
+- Do not initialize or update a nested submodule to locate this file.
+- For contributor work, if no permitted copy exists, stop and report the
+  missing baseline as a blocker.
 
 ## Working in a Repository
 
@@ -50,7 +60,7 @@ Before working in a Hexalith repository, locate, read, and follow
   Codex, Cursor, GitHub Copilot, and supported Visual Studio Copilot commit-message
   generation, must follow Conventional Commits and satisfy both the owning
   repository's effective commitlint policy and its tracked Git guidance.
-- Before presenting or using a message, an assistant capable of running repository tooling must validate the exact full candidate with the owning repository's pinned commitlint CLI and preserve successful validation evidence.
+- Before presenting or using a message, an assistant capable of running repository tooling must validate the exact full candidate with the owning repository's documented commit validator and preserve successful validation evidence.
   If validation rejects the candidate, report the rule violations, revise the message, and revalidate it; if the validator cannot run, report the exact command and blocker and do not present or use the candidate until validation succeeds. Never bypass commit validation.
 - When repository instructions are enabled, Visual Studio 2026 version 18.6 and later reads `.github/copilot-instructions.md`; older, disabled, or unsupported cases are not controlled by this file.
   These instructions guide generation but cannot execute commitlint or guarantee compliance; the installed commit-message hook and blocking CI commitlint gate remain enforcement layers.
@@ -67,8 +77,11 @@ Before working in a Hexalith repository, locate, read, and follow
 - Keep `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md`
   synchronized as normalized text when intentionally updating this shared
   baseline.
-- Keep repository-specific instructions in repository documentation or
-  configuration, not in these universal entry points.
+- Only maintainers may change entry points or dev container files. Preserve
+  CiCd-managed blocks byte for byte. Keep any managed repository context
+  byte-identical across all three entry points.
+- Keep other repository-specific instructions in repository documentation or
+  configuration.
 
 <!-- bmad:context -->
 <!-- Verified 2026-12-04 against 0662a47. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
