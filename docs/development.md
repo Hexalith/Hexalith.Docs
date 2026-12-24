@@ -66,7 +66,9 @@ Use Python 3.12 or later and the standard library. Keep per-commit checks offlin
 
 ## Validate registry sources
 
-The `validate_registry.py --check-sources` audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks. The audit resolves rule IDs from the Docs checker scripts, pinned Builds checker, AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table.
+The `validate_registry.py --check-sources` audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks.
+
+The audit checks rule IDs in the Docs checker scripts, the pinned Builds checker and its Python helpers, and the pinned AI.Tools root instructions and `.github/copilot-instructions.md`. It requires `Github/lib/docs_check.py` in Builds and scans every Python file under `Github/lib/` except those in `tests/` directories. If a helper cites an unknown rule, check the file at the Builds revision pinned by Docs. Local edits to the Builds checkout cannot change the audit result.
 
 Release manifests identify packages and their projects. The audit reads `PackageId` declarations in order, starting with the project filename without its extension. A later unconditional value replaces earlier assignments. If a conditional override leaves more than one possible ID, the audit fails. The audit also rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification.
 
@@ -114,7 +116,9 @@ The primary package and quickstart selections are editorial proposals until appr
 
 Review the README in GitHub's Markdown preview and follow every changed link. For a package README, inspect the README file selected by the package's nuspec and run the displayed example in a fresh consumer project against packages built from the same source.
 
-Use `--extract-only` for an offline check of example structure. Group consecutive `csharp` blocks before one `text` block with the expected output. Put an optional prompt in a separate `text` block after the output. Select a tool-only publisher with `--module`. The verifier checks “Use the tool” for an install command, the first invocation and expected output. Run that command separately to confirm the tool works.
+Use `--extract-only` to check example structure offline without the .NET SDK. Group consecutive `csharp` blocks before one `text` block with the expected output. Put an optional prompt in a separate `text` block after the output. Select a tool-only publisher with `--module`. The verifier checks “Use the tool” for an install command, the first invocation and expected output. Run that command separately to confirm the tool works.
+
+Install the .NET 11 SDK to pack projects or run C# examples. Before using `--pack`, run `dotnet restore` in the publisher checkout. The verifier checks the selected SDK there before packing and in each isolated consumer before restore. Consumers target only `net11.0`. Omit `--tfm` or specify `--tfm net11.0`.
 
 ```sh
 python3 scripts/verify_readme_samples.py --repo <repo-path> --extract-only
@@ -123,7 +127,7 @@ python3 scripts/verify_readme_samples.py --repo <repo-path> --pack
 python3 scripts/verify_readme_samples.py --module Hexalith.Commons --local-feed <feed-dir>
 ```
 
-Restore the publisher projects with `dotnet restore` in their checkout before using `--pack`. The verifier runs `dotnet pack --no-restore` in Release configuration at a unique local version in a fresh temporary feed. Combine `--pack` with `--local-feed <feed-dir>` to export the new archives after verification. The verifier compares each archive’s declared README with its mapped source before running the examples. Consumers target the repository SDK major by default, for example `net11.0` on SDK 11. Pass `--tfm net10.0` to test another framework with its runtime installed.
+The verifier runs `dotnet pack --no-restore` in Release configuration at a unique local version in a fresh temporary feed. Combine `--pack` with `--local-feed <feed-dir>` to export the new archives after verification. The verifier compares each archive’s declared README with its mapped source before running the examples.
 
 Each consumer starts with an empty private `NUGET_PACKAGES` cache. Restore clears inherited sources and fallback folders. It uses only `local-sample-feed` for every verified package ID, including transitive dependencies, and NuGet.org for external dependencies and framework targeting packs. Set `--upstream <url-or-directory>` to replace NuGet.org. Consumer restore can contact that source even with `--local-feed`. Missing or substituted local versions fail verification before the sample runs.
 

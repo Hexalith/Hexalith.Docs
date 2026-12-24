@@ -47,7 +47,8 @@ DOTNET_ADD_PACKAGE_RE = re.compile(
 DOTNET_NEW_CONSOLE_RE = re.compile(
     r"\bdotnet\s+new\s+console\b[^\n;&|]*(?:--name|-n)\s+([A-Za-z_][A-Za-z0-9_.-]*)"
 )
-TFM_RE = re.compile(r"^net[0-9]+\.[0-9]+$")
+README_TFM = "net11.0"
+SDK_VERSION = re.compile(r"11\.0\.[0-9]{3}")
 SKIP_DIRS = frozenset({"bin", "obj", ".git", "references", "node_modules"})
 
 
@@ -282,44 +283,48 @@ def _dotnet(runner, cmd, cwd, *, rule="D-QUICKSTART", env=None):
         raise SampleError(rule, f"dotnet {cmd[1]} timed out after {exc.timeout} seconds") from exc
 
 
+def require_framework(tfm: str) -> None:
+    if tfm != README_TFM:
+        raise SampleError("D-PREREQUISITES", f"README samples require {README_TFM}")
+
+
+def check_sdk(directory: Path, runner, env=None) -> None:
+    result = _dotnet(runner, ["dotnet", "--version"], directory, rule="D-PREREQUISITES", env=env)
+    if result.returncode or not SDK_VERSION.fullmatch(result.stdout.strip()):
+        raise SampleError("D-PREREQUISITES", "README samples require the .NET 11 SDK")
+
+
 def resolve_target_framework(
     repo_root: Path,
     explicit_tfm: str | None = None,
     *,
+    packing: bool = False,
     runner=subprocess.run,
 ) -> str:
-    """Determine the consumer TargetFramework (net<major>.0) from global.json SDK major."""
+    """Validate the publisher SDK even when the caller supplied the target."""
     if explicit_tfm is not None:
-        if not TFM_RE.fullmatch(explicit_tfm):
-            raise SampleError("D-PREREQUISITES", f"invalid target framework '{explicit_tfm}'")
-        return explicit_tfm
+        require_framework(explicit_tfm)
 
     global_json = repo_root / "global.json"
-    if global_json.is_file():
+    has_pin = global_json.is_file()
+    if has_pin:
         try:
             data = json.loads(global_json.read_text(encoding="utf-8-sig"))
             sdk_version = data["sdk"]["version"]
-            if not isinstance(sdk_version, str):
-                raise TypeError("sdk.version must be a string")
-            major_match = re.match(r"^([0-9]+)\.", sdk_version.strip())
-            if not major_match:
-                raise ValueError("sdk.version must start with a numeric major version")
-            return f"net{int(major_match.group(1))}.0"
+            if not SDK_VERSION.fullmatch(sdk_version):
+                raise ValueError("unsupported SDK")
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise SampleError(
                 "D-PREREQUISITES",
-                f"unable to determine SDK major from global.json ({type(exc).__name__})",
+                "Set sdk.version to a .NET 11 SDK version (11.0.xxx).",
                 file="global.json",
                 line=1,
             ) from exc
 
-    result = _dotnet(runner, ["dotnet", "--version"], repo_root, rule="D-PREREQUISITES")
-    if result.returncode != 0:
-        raise SampleError("D-PREREQUISITES", "unable to determine .NET SDK version via 'dotnet --version'")
-    major_match = re.match(r"^([0-9]+)\.", result.stdout.strip())
-    if not major_match:
-        raise SampleError("D-PREREQUISITES", f"unrecognized dotnet --version output: '{result.stdout.strip()}'")
-    return f"net{int(major_match.group(1))}.0"
+    # Roll-forward can select a different major from the one requested in global.json.
+    if packing or not has_pin:
+        check_sdk(repo_root, runner)
+    return README_TFM
 
 
 def discover_packable_projects(
@@ -569,6 +574,7 @@ def write_consumer_project(
     upstream: str = UPSTREAM,
 ) -> tuple[Path, Path, list[Path]]:
     """Materialize an isolated consumer project from an extracted AD-9 sample group."""
+    require_framework(tfm)
     consumer_dir.mkdir(parents=True, exist_ok=True)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
@@ -696,6 +702,7 @@ def run_consumer_sample(
     tfm: str,
     *,
     reserved_ids: tuple[str, ...] = (),
+    global_json: Path | None = None,
     upstream: str = UPSTREAM,
     runner=subprocess.run,
 ) -> dict:
@@ -705,6 +712,8 @@ def run_consumer_sample(
     local_versions = dict.fromkeys(reserved_ids) | feed_versions
     with tempfile.TemporaryDirectory(prefix="hexalith-sample-") as tmp:
         tmp_path = Path(tmp)
+        if global_json is not None and global_json.is_file():
+            shutil.copyfile(global_json, tmp_path / "global.json")
         consumer_dir = tmp_path / "consumer"
         cache_dir = tmp_path / "packages"
         csproj, nuget_config, source_files = write_consumer_project(
@@ -724,6 +733,7 @@ def run_consumer_sample(
                                   "restoreadditionalprojectfallbackfolders"}:
                 del env[key]
 
+        check_sdk(consumer_dir, runner, env)
         restore_cmd = [
             "dotnet",
             "restore",
@@ -859,6 +869,8 @@ def verify_samples(
     runner=subprocess.run,
 ) -> dict:
     """Extract AD-9 README samples, verify packed nuspec READMEs, and run isolated consumers."""
+    if tfm is not None:
+        require_framework(tfm)
     readme_targets = collect_readme_targets(
         repo_root,
         explicit_readmes=explicit_readmes,
@@ -905,7 +917,7 @@ def verify_samples(
             ],
         }
 
-    resolved_tfm = resolve_target_framework(repo_root, tfm, runner=runner) if all_samples else None
+    resolved_tfm = resolve_target_framework(repo_root, packing=pack, runner=runner) if all_samples or pack else None
 
     with tempfile.TemporaryDirectory(prefix="hexalith-feed-") as temp_feed_str:
         feed_dir = Path(temp_feed_str) if pack or local_feed is None else local_feed
@@ -934,7 +946,7 @@ def verify_samples(
         reserved_ids = tuple(module_row["packages"]["ids"]) if module_row and explicit_projects else ()
         results = [
             run_consumer_sample(sample, feed_dir, feed_versions, resolved_tfm, reserved_ids=reserved_ids,
-                                upstream=upstream, runner=runner)
+                                global_json=repo_root / "global.json", upstream=upstream, runner=runner)
             for sample in all_samples
         ]
         if pack and local_feed is not None:
@@ -965,7 +977,7 @@ def main(argv=None):
     parser.add_argument("--local-feed", type=Path, help="directory containing .nupkg archives (or pack destination when combined with --pack)")
     parser.add_argument("--version", help="explicit local SemVer version to pack or expect")
     parser.add_argument("--upstream", default=UPSTREAM, help="consumer restore source for external packages and targeting packs (default: NuGet.org)")
-    parser.add_argument("--tfm", help="override consumer target framework (default: net<major>.0 from global.json)")
+    parser.add_argument("--tfm", help="confirm the README sample target (net11.0 only)")
     parser.add_argument("--extract-only", action="store_true", help="validate AD-9 fence syntax without running dotnet or checking .nupkg files")
     parser.add_argument("--json", action="store_true", help="emit structured JSON output")
     args = parser.parse_args(argv)

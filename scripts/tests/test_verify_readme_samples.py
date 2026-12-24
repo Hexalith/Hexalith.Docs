@@ -209,14 +209,51 @@ hi
                 self.assertEqual(caught.exception.rule, "D-QUICKSTART")
                 self.assertIn(expected_msg, str(caught.exception))
 
+    def test_other_targets_fail_without_running_dotnet(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for target in ("net10.0", "net12.0", "net11.1", ""):
+                with self.subTest(target=target), self.assertRaisesRegex(samples.SampleError, "net11.0"):
+                    samples.verify_samples(Path(temp), tfm=target, pack=True, runner=self.fail)
+
+    def test_wrong_installed_sdk_fails_even_with_explicit_net11(self):
+        def wrong_sdk(cmd, **kwargs):
+            self.assertEqual(cmd, ["dotnet", "--version"])
+            return subprocess.CompletedProcess(cmd, 0, stdout="12.0.100", stderr="")
+
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(samples.SampleError, ".NET 11 SDK"):
+                samples.resolve_target_framework(Path(temp), "net11.0", runner=wrong_sdk)
+            sample, = samples.extract_samples("### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~")
+            with self.assertRaisesRegex(samples.SampleError, ".NET 11 SDK"):
+                samples.run_consumer_sample(sample, Path(temp), {"A": "1"}, "net11.0", runner=wrong_sdk)
+
+    def test_publisher_sdk_roll_forward_stops_before_pack(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "global.json").write_text('{"sdk":{"version":"11.0.100","rollForward":"latestMajor"}}')
+            (root / "README.md").write_text("### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~")
+            (root / "Demo.csproj").write_text("<Project/>")
+
+            def wrong_sdk(cmd, **kwargs):
+                self.assertEqual(cmd, ["dotnet", "--version"])
+                self.assertEqual(kwargs["cwd"], str(root))
+                return subprocess.CompletedProcess(cmd, 0, stdout="12.0.100\n", stderr="")
+
+            for target in (None, "net11.0"):
+                with self.subTest(target=target), self.assertRaisesRegex(samples.SampleError, ".NET 11 SDK"):
+                    samples.verify_samples(root, pack=True, tfm=target, runner=wrong_sdk)
+
     def test_resolve_target_framework_reads_global_json_sdk_major(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "global.json").write_text(json.dumps({"sdk": {"version": "11.0.100"}}), encoding="utf-8")
             self.assertEqual(samples.resolve_target_framework(root), "net11.0")
+            self.assertEqual(samples.resolve_target_framework(root, "net11.0"), "net11.0")
 
             (root / "global.json").write_text(json.dumps({"sdk": {"version": "10.0.200-preview.1"}}), encoding="utf-8")
-            self.assertEqual(samples.resolve_target_framework(root), "net10.0")
+            for target in (None, "net11.0"):
+                with self.subTest(target=target), self.assertRaisesRegex(samples.SampleError, ".NET 11 SDK"):
+                    samples.resolve_target_framework(root, target)
 
             (root / "global.json").write_text("{bad json", encoding="utf-8")
             with self.assertRaises(samples.SampleError) as caught:
@@ -264,6 +301,10 @@ Hello Hexalith
             observed = {"cmds": [], "nuget_config": None, "csproj": None, "files": []}
 
             def fake_runner(cmd, **kwargs):
+                if cmd[1] == "--version":
+                    self.assertEqual((Path(kwargs["cwd"]).parent / "global.json").read_bytes(),
+                                     (root / "global.json").read_bytes())
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 observed["cmds"].append(cmd)
                 cwd = Path(kwargs["cwd"])
                 if cmd[1] == "restore":
@@ -309,6 +350,8 @@ Hello Hexalith
 
             # Stdout mismatch fails cleanly.
             def mismatch_runner(cmd, **_kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 write_assets(cmd, _kwargs)
                 if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout="Wrong Output\n", stderr="")
@@ -322,6 +365,8 @@ Hello Hexalith
 
             # Build/compile error fails cleanly.
             def build_fail_runner(cmd, **_kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 write_assets(cmd, _kwargs)
                 if cmd[1] == "build":
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="CS0103 error")
@@ -353,6 +398,8 @@ Hello Hexalith
             seen_pack_versions = []
 
             def fake_pack_and_run(cmd, **_kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 write_assets(cmd, _kwargs)
                 if cmd[1] == "pack":
                     out_dir = Path(cmd[cmd.index("--output") + 1])
@@ -387,6 +434,8 @@ Hello Hexalith
                 archive.writestr("stale", "old code")
 
             def runner(cmd, **kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 if cmd[1] == "pack":
                     out = Path(cmd[cmd.index("--output") + 1])
                     self.assertNotEqual(out, destination)
@@ -421,6 +470,8 @@ Hello Hexalith
             graph = ["A/1.0.0"]
 
             def runner(cmd, **kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 if cmd[1] == "restore":
                     config = ElementTree.parse(cmd[cmd.index("--configfile") + 1])
                     local = config.find('./packageSourceMapping/packageSource[@key="local-sample-feed"]')
@@ -652,6 +703,8 @@ dotnet add package Pkg.Orphan
             outputs = iter(["1\n", "2\n"])
 
             def fake_runner(cmd, **_kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
                 write_assets(cmd, _kwargs)
                 if cmd[1] == "exec":
                     return subprocess.CompletedProcess(cmd, 0, stdout=next(outputs), stderr="")
@@ -837,6 +890,8 @@ Run it.
 
         def runner(cmd, **kwargs):
             calls.append(cmd[1])
+            if cmd[1] == "--version":
+                return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
             if cmd[1] == "restore":
                 cache = Path(cmd[cmd.index("--packages") + 1])
                 self.assertEqual(str(cache), kwargs["env"]["NUGET_PACKAGES"])
@@ -865,19 +920,19 @@ Run it.
         }):
             (Path(temp) / "host-package").touch()
             def run():
-                return samples.run_consumer_sample(group, Path(temp), versions, "net10.0",
+                return samples.run_consumer_sample(group, Path(temp), versions, "net11.0",
                                                    runner=runner, upstream=upstream)
 
             graph = ["a/1.0.0-sample.1", "b/1.0.0-SAMPLE.1+local", "C/3.0.0"]
             for _ in range(2):
-                self.assertEqual(run()["targetFramework"], "net10.0")
+                self.assertEqual(run()["targetFramework"], "net11.0")
             self.assertEqual(len(caches), 2)
             for graph in (None, [], ["A/1.0.0-sample.1", "B/2.0.0"], ["A/2.0.0"]):
                 with self.subTest(graph=graph):
                     calls.clear()
                     with self.assertRaisesRegex(samples.SampleError, "D-PACKAGE"):
                         run()
-                    self.assertEqual(calls, ["restore"])
+                    self.assertEqual(calls, ["--version", "restore"])
 
     def test_dotnet_timeouts_stop_each_phase(self):
         with tempfile.TemporaryDirectory() as temp:

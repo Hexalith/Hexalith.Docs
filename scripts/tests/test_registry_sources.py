@@ -467,6 +467,31 @@ class SourceTests(unittest.TestCase):
                 check_source(ROOT, row, "a" * 40, [], {"D-README"})
             self.assertIn(COPILOT, tree.call_args.args[2])
 
+    def test_builds_audits_pinned_runtime_helpers_including_new_emitters(self):
+        row = {"name": "Hexalith.Builds", "packages": self.packages}
+        rules = rule_catalog((ROOT / "docs/documentation-standard.md").read_text(encoding="utf-8"))
+        helper = "Github/lib/checks/new_helper.py"
+        self.contents.update({
+            CHECKER: "D-README",
+            "Github/lib/readme_samples.py": "D-PACKAGE D-QUICKSTART",
+            helper: "D-PLANNING",
+            "Github/lib/tests/test_docs_check.py": "D-UNKNOWN",
+            "Github/lib/tests/fixtures/negative.py": "D-UNKNOWN",
+        })
+        with tempfile.TemporaryDirectory() as tmp, patch("registry_sources.GitTree", return_value=self.tree) as tree:
+            preview = Path(tmp)
+            local = preview / helper
+            local.parent.mkdir(parents=True)
+            local.write_text("D-UNKNOWN", encoding="utf-8")
+            check_source(ROOT, row, "a" * 40, [], rules, preview_root=preview)
+            self.assertIn("Github/lib", tree.call_args.args[2])
+
+            # A local edit cannot repair an undefined rule at the Builds gitlink.
+            local.write_text("D-PLANNING", encoding="utf-8")
+            self.contents[helper] = "D-UNKNOWN"
+            with self.assertRaisesRegex(ValueError, helper + ".*D-UNKNOWN"):
+                check_source(ROOT, row, "a" * 40, [], rules, preview_root=preview)
+
     def test_unknown_checker_and_instruction_ids_report_the_origin(self):
         for path in (CHECKER, "hexalith-llm-instructions.md", *DOCS_CHECKERS):
             self.contents[path] = "D-README D-UNKNOWN"
