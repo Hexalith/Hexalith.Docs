@@ -176,9 +176,10 @@ class GitTree:
         if include_root_projects:
             paths.update(path for path in git(repo, "ls-tree", "-z", "--name-only", revision).split("\0")
                          if path.endswith(".csproj"))
-        entries = git(repo, "ls-tree", "-rz", revision, "--", *sorted(paths))
-        self.files = {entry.split("\t", 1)[1] for entry in entries.split("\0")
+        entries = git(repo, "ls-tree", "-rz", revision, "--", *sorted(paths)).split("\0")
+        self.files = {entry.split("\t", 1)[1] for entry in entries
                       if entry.startswith(("100644 blob ", "100755 blob "))}
+        self.symlinks = {entry.split("\t", 1)[1] for entry in entries if entry.startswith("120000 blob ")}
         self.repo = repo
         self.revision = revision
 
@@ -202,6 +203,7 @@ class DocsWorkingTree(GitTree):
         reject_symlinks(root)
         self.repo = root
         self.files = set()
+        self.symlinks = set()
         paths = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
         # Skip unrelated links (e.g. editor integrations) without following them.
         checked = {"README.md", "AGENTS.md", "CLAUDE.md", "docs", "src", ".github", "templates"}
@@ -221,6 +223,7 @@ class DocsWorkingTree(GitTree):
             if local.is_symlink():
                 if path.partition("/")[0] in checked:
                     raise ValueError(f"unsafe preview path: symlink at {path}")
+                self.symlinks.add(path)
             elif local.is_file():
                 self.files.add(path)
 

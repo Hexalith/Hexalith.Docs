@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 from check_output import append_summary
 from docs_paired_check import (
+    MARKDOWN_LINK_RE,
     REF_DEF_RE,
     Finding,
     TreeResolver,
@@ -462,7 +463,7 @@ def check_repo_entry_points(
     has_cicd = False
     marker_error = False
 
-    if repo_name == DOCS and LLM_INSTRUCTIONS_FILE in tree.files:
+    if repo_name == DOCS and (LLM_INSTRUCTIONS_FILE in tree.files or LLM_INSTRUCTIONS_FILE in tree.symlinks):
         findings.append(Finding(
             repository=repo_name,
             file=LLM_INSTRUCTIONS_FILE,
@@ -506,7 +507,7 @@ def check_repo_entry_points(
         # Three identical files can all point at the wrong baseline.
         target = BASELINE_PATHS.get(repo_name)
         if target and not any(
-            f"`{target}`" in line for line in visible_lines(stripped_both)
+            f"`{target}`" in MARKDOWN_LINK_RE.sub(r" \2 ", line) for line in visible_lines(stripped_both)
             if not line.startswith(("    ", "\t")) and not REF_DEF_RE.match(line)
         ):
             findings.append(Finding(

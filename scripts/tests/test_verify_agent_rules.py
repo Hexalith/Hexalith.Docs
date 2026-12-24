@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from docs_paired_check import Finding, run_paired_check
-from registry_sources import DOCS, REGISTRY, STANDARD, GitTree
+from registry_sources import DOCS, REGISTRY, STANDARD, DocsWorkingTree, GitTree
 from validate_registry import ROOT, rule_catalog
 from verify_agent_rules import (
     AI_TOOLS_REPO,
@@ -31,6 +31,7 @@ from verify_agent_rules import (
 def make_tree(files: dict[str, str]) -> GitTree:
     tree = GitTree.__new__(GitTree)
     tree.files = set(files)
+    tree.symlinks = set()
     tree.read = files.__getitem__
     return tree
 
@@ -241,9 +242,9 @@ class VerifyAgentRulesTests(unittest.TestCase):
         self.assertIn("business module", hints)
 
     def test_physical_line_budget_counts_a_final_blank_line(self):
+        rule_line = " ".join(sorted(self.catalog)) + " business module technical module domain module."
         for newline in ("\n", "\r\n"):
-            rules = newline.join(["# Rules", "", "D-README business module technical module domain module."]
-                                 + ["Line"] * 97)
+            rules = newline.join(["# Rules", "", rule_line] + ["Line"] * 97)
             for ending, count in (("", 100), (newline, 100), (newline * 2, 101), (newline + "More", 101)):
                 with self.subTest(newline=newline, ending=ending):
                     findings, info = check_ai_tools_doc_rules(make_tree({
@@ -258,7 +259,8 @@ class VerifyAgentRulesTests(unittest.TestCase):
         for repo, pointer in ((AI_TOOLS_REPO, ROOT_BASELINE), (DOCS, WORKSPACE_BASELINE)):
             for replacement in (pointer, pointer.replace("llm", "wrong"), f"<!-- {pointer} -->",
                                 f"\n```\n{pointer}\n```\n", f"<pre>{pointer}</pre>",
-                                f'\n\n[unused]: README.md "{pointer}"\n\n'):
+                                f'\n\n[unused]: README.md "{pointer}"\n\n',
+                                f'[instructions](README.md "{pointer}")'):
                 with self.subTest(repo=repo, replacement=replacement):
                     canonical = normalize_text(CANONICAL_WITH_EXCEPTION.replace(pointer, replacement)).strip()
                     # A copy inside a managed block cannot repair the shared text.
@@ -276,6 +278,26 @@ class VerifyAgentRulesTests(unittest.TestCase):
         findings, _ = check_repo_entry_points(DOCS, make_tree(files), CANONICAL_WITH_EXCEPTION.strip())
         self.assertEqual([(f.file, f.line, f.rule, f.level) for f in findings],
                          [("hexalith-llm-instructions.md", 1, "D-ENFORCEMENT", "fail")])
+
+    def test_docs_root_baseline_symlink_shadows_the_pin_without_being_read(self):
+        baseline = "hexalith-llm-instructions.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            (root / baseline).symlink_to("missing.md")
+            for path in ENTRY_POINTS:
+                (root / path).parent.mkdir(exist_ok=True)
+                (root / path).write_text(CANONICAL_WITH_EXCEPTION)
+            entries = "".join(f"100644 blob abc\t{path}\0" for path in ENTRY_POINTS)
+            with patch("registry_sources.git", side_effect=["commit", entries + f"120000 blob def\t{baseline}\0"]):
+                committed = GitTree(root, "HEAD", [])
+            committed.read = dict.fromkeys(ENTRY_POINTS, CANONICAL_WITH_EXCEPTION).__getitem__
+            for tree in (committed, DocsWorkingTree(root)):
+                with self.subTest(view=type(tree).__name__):
+                    self.assertNotIn(baseline, tree.files)
+                    findings, _ = check_repo_entry_points(DOCS, tree, CANONICAL_WITH_EXCEPTION.strip())
+                    self.assertEqual([(f.file, f.rule, f.level) for f in findings],
+                                     [(baseline, "D-ENFORCEMENT", "fail")])
 
     def test_cli_modes_summary_and_jsonl_output(self):
         repo = "Hexalith.Sample"

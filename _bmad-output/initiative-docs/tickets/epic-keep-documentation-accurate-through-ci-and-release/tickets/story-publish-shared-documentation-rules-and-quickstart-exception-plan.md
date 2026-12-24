@@ -3,7 +3,7 @@ title: 'Publish shared documentation rules and quickstart exception in AI.Tools'
 type: feature
 ticket: 8
 created: '2026-12-20'
-status: in-progress
+status: built
 baseline_revision: 'ee4044af845a4cb8cfb6b44f30dc094c501bfcee'
 route: full
 route_source: auto
@@ -61,7 +61,7 @@ context:
 - [x] `references/Hexalith.AI.Tools` and `_bmad-output/initiative-docs/launch-ledger.md` — rehearse adoption in disposable copies with inventory reset and run the story matrix.
 - [x] AI.Tools merged the shared files into `main` on 20 December 2026.
 - [x] Docs adopts the authorized merge and reconciles the inventory and forecast in the same change.
-- [ ] Record the two actual commit identities and clean committed results in subsequent evidence.
+- [x] Record the two actual commit identities and clean committed results in subsequent evidence.
 
 **Acceptance Criteria:**
 - R16 — If publication, approval or committed proof is missing, the story shall remain open.
@@ -72,25 +72,26 @@ On 24 December 2026 the Docs maintainer authorized adoption of AI.Tools `37d6c3d
 
 AI.Tools merged PR #6 at 21:33:54 UTC on 20 December 2026. The published revision [`37d6c3dcd2ee7a4fdb60f5e6fc214cd920c8c361`](https://github.com/Hexalith/Hexalith.AI.Tools/commit/37d6c3dcd2ee7a4fdb60f5e6fc214cd920c8c361) has the same tree as the tested PR head. It replaces the previous Docs pin `7a3614d04561da0da044d9b26eff6011333880e7`.
 
-The AI.Tools working copy started at `1bd8f7455bb651b8e0ce0de42f44548340189822`. Its instruction files matched the upstream rehearsal base. The 87-line file covers all 16 catalog IDs. A fresh Docs clone without submodules reached the README’s system overview and followed a command through EventStore to a projection. Contributor edits still require the missing baseline. This is a local walkthrough only.
+### Committed verification on 24 December 2026
 
-All 171 Docs tests and 7 AI.Tools tests passed locally. The source audit validated 21 repositories with Docs pending. The [committed agent check](story-publish-shared-documentation-rules-and-quickstart-exception.md#verification) against the original pin still exits 1 with six failures and two reports across both repositories. The working Docs check against that pin now reports three canonical differences and one context advisory.
+A clean, full-history clone of Docs `de617171dd387fd112b413ffc7fdb303c1cf1496` pinned AI.Tools `37d6c3dcd2ee7a4fdb60f5e6fc214cd920c8c361` exactly. All 19 direct checkouts matched their gitlinks. BmadSkills matched the recorded revision `c0b2171aa205ba2743413a7e61732a16762d4b8b`. The [two story commands](story-publish-shared-documentation-rules-and-quickstart-exception.md#verification) both exited 0.
 
-### Local checks after review
+| Check | Result |
+| --- | --- |
+| Committed agent rules in fail mode | AI.Tools had no findings. Docs had zero failures and one D-ENFORCEMENT report at `AGENTS.md:86` for identical managed context. |
+| Registry sources and forecast | Validated 21 entries with two inventories pending. The 16 confirmed publishers account for 103 known IDs. Counts for AI.Tools and Docs remain unknown. |
+| Entry points | All six paths reached the same 87-line file. Its IDs matched the 16 catalog rows exactly. The terminology mapping and quickstart exception were present. |
+| Managed content | All three Docs context blocks matched one another and the pre-adoption bytes. Each AI.Tools CiCd block matched its pre-merge bytes. The shared text matched across both repositories and Docs retained CRLF. |
+| Local tests | All 171 Docs tests and 7 AI.Tools tests passed. The paired Docs check found no issues. |
+| Fresh clone without submodules | The README led to the system overview and the command, event and projection example. Contributor work stopped at the missing baseline. This local walkthrough grants no launch qualification. |
 
-All **172 Docs tests** and **7 AI.Tools tests** passed. The paired checks found no issues in the working tree or at Docs HEAD. The unchanged committed pin reproduced all eight original findings byte for byte.
-
-### Rehearsal with the merged AI.Tools revision
-
-Before authorization, only a disposable Docs checkout adopted the merged revision. Both story commands exited 0. AI.Tools had no findings. Docs retained one advisory for identical context blocks. All six paths reached the same rules, and the CiCd and Docs context blocks matched their pre-change bytes. The paired check passed. The source audit validated 21 repositories with AI.Tools and Docs pending in the disposable ledger. All 171 isolated tests passed. The working checkout includes one additional test from the open Builds work. Gate 7 stays open.
-
-Before closing the implementation, verify the exact gitlink and run the [two checks](story-publish-shared-documentation-rules-and-quickstart-exception.md#verification) on a clean Docs commit. Compare all three entry points in each repository and check managed blocks separately. Record both actual SHAs, authorization and results in a subsequent record.
+Gate 7 remains open for all-repository evidence. The Builds release (2.6) remains open and CiCd delivery (2.7) remains blocked on it.
 
 ## Plan Change Log
 
 ## Review Triage Log
 
-Quick review identified three medium issues and one false finding.
+The first review covered the shared text and initial verifier changes.
 
 | Finding | Verdict | Action and evidence |
 | --- | --- | --- |
@@ -98,6 +99,15 @@ Quick review identified three medium issues and one false finding.
 | Unused reference | Medium, patch | A reference title containing the required filename passed with the wrong visible path. Ignore definitions. |
 | Context whitespace | Medium, defer | The existing checker normalized a one-file trailing space away. [Track the reader and comparison fix](../../../deferred-work.md) separately. Compare the original bytes during adoption. |
 | Writing guidance | False, reject | PRD §6 NFR-1 specifies second person, sentence case and numbered steps. §4.8 explicitly requires writing style. These guidelines introduce no new catalog ID or failing check. |
+
+The adoption review checked the pin and verifier against the committed files.
+
+| Finding | Verdict | Action and evidence |
+| --- | --- | --- |
+| Root baseline symlink | Medium, patch | The two source readers omitted a symlink that could redirect contributors to a local baseline. Detect it without following the link. |
+| Inline link title | Medium, patch | The visible-line scanner kept link titles. Exclude the link destination and title when checking the literal baseline path. |
+| Incomplete rule fixture | Medium, patch | Use all 16 IDs in the line-budget fixture. The existing generic checker only requires one known ID and rejects unknown IDs. [Track completeness separately](../../../deferred-work.md). The adoption comparison verified the full set. |
+| Context whitespace | Medium, defer | Carried from the first review. The normalized comparison misses trailing spaces. All three raw context blocks matched the pre-adoption bytes. |
 
 ## Verification
 
