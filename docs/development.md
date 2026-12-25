@@ -66,7 +66,9 @@ Use Python 3.12 or later and the standard library. Keep per-commit checks offlin
 
 ## Validate registry sources
 
-The `validate_registry.py --check-sources` audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks. The audit resolves rule IDs from the Docs checker scripts, pinned Builds checker, AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table.
+The `validate_registry.py --check-sources` audit compares your working registry and standard to Docs at `HEAD`, its gitlinks and the external revision recorded in that commit's launch ledger. A different checkout tip or a local file cannot supply missing evidence. Use ordinary Markdown links with readable text in “Start here” and the overview. Images and examples in inline code do not count as navigation. Keep the links and single rule table outside code fences, HTML comments and `<pre>` blocks.
+
+The audit checks rule IDs in the Docs scripts, the pinned Builds checker, the AI.Tools root instructions and AI.Tools `.github/copilot-instructions.md` against that table. It includes all Python helpers under `Github/lib/` in Builds except those in `tests/` directories. If a helper cites an unknown rule, inspect the file at the pinned revision.
 
 Release manifests identify packages and their projects. The audit reads `PackageId` declarations in order, starting with the project filename without its extension. A later unconditional value replaces earlier assignments. If a conditional override leaves more than one possible ID, the audit fails. The audit also rejects a manifest project that unconditionally sets `IsPackable` to false. For directory inventories, the audit reads library projects and explicit `IsPackable` settings. For Builds, it checks packable tool projects locally. The HTTPS publication receipt still needs separate verification.
 
@@ -144,4 +146,4 @@ python3 references/Hexalith.Builds/Github/lib/docs_check.py --root . --mode warn
 python3 references/Hexalith.Builds/Github/lib/docs_check.py --root references/Hexalith.Commons --mode warn
 ```
 
-The pilot checker becomes available to other checkouts after the corresponding Builds revision is delivered. If the validator reports a missing module or path, compare the registry entry with the direct repository's gitlink and source tree. Correct the inventory or the guide in its owning repository.
+To reproduce the hosted Docs check, use the same Docs commit and check that the Builds gitlink matches the checkout revision in `.github/workflows/documentation.yml`. The checker reads the mode, page profile and suppressions from the committed `.github/hexalith-docs.json`. If the validator reports a missing module or path, compare the registry entry with the direct repository's gitlink and source tree. Correct the inventory or the guide in its owning repository.

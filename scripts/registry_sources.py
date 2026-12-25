@@ -24,7 +24,8 @@ DOCS_CHECKERS = (
 CATALOG = (REGISTRY, LEDGER, "README.md", "docs/overview.md", STANDARD,
            "scripts/validate_registry.py", "scripts/registry_sources.py", "scripts/inventory.py",
            *DOCS_CHECKERS)
-CHECKER = "Github/lib/docs_check.py"
+CHECKER_DIR = "Github/lib"
+CHECKER = f"{CHECKER_DIR}/docs_check.py"
 CI_CONFIG = ".github/hexalith-ci.json"
 COPILOT = ".github/copilot-instructions.md"
 MANIFESTS = {"tools/release-packages.json", "eng/release-packages.json"}
@@ -366,10 +367,12 @@ def cicd_adopted(row, tree):
 def check_source(root, row, revision, files, rules, *, preview_root=None):
     name = row["name"]
     repo = repo_path(root, name)
+    paths = set(files) | MANIFESTS | {"README.md", "src", "tests", CI_CONFIG}
     rule_files = set()
     if name == DOCS:
         rule_files.update(DOCS_CHECKERS)
     elif name == "Hexalith.Builds":
+        paths.add(CHECKER_DIR)
         rule_files.add(CHECKER)
     elif name == "Hexalith.AI.Tools":
         rule_files = {path for path in git(repo, "ls-tree", "--name-only", revision).splitlines()
@@ -377,8 +380,12 @@ def check_source(root, row, revision, files, rules, *, preview_root=None):
         if "hexalith-llm-instructions.md" not in rule_files:
             raise ValueError("missing AI.Tools instructions")
         rule_files.add(COPILOT)
-    paths = set(files) | MANIFESTS | rule_files | {"README.md", "src", "tests", CI_CONFIG}
-    tree = GitTree(repo, revision, paths, include_root_projects=True)
+    tree = GitTree(repo, revision, paths | rule_files, include_root_projects=True)
+    if name == "Hexalith.Builds":
+        # Helpers can emit findings too. Test fixtures can deliberately cite invalid rules.
+        rule_files.update(path for path in tree.files
+                          if path.startswith(CHECKER_DIR + "/") and path.endswith(".py")
+                          and "/tests/" not in path)
     if cicd_adopted(row, tree) and row["badges"]["workflow"] != "ci.yml":
         raise ValueError("CiCd-managed repositories must register ci.yml as the badge workflow")
     for path in set(files) - set(row["packages"]["projectReadmes"]):

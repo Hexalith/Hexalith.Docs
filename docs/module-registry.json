@@ -131,7 +131,7 @@
         ],
         "count": 2,
         "primary": "Hexalith.Builds.Module.Cli",
-        "inventorySource": "https://github.com/Hexalith/Hexalith.Builds/releases/download/v6.3.1/hexalith-package-publication.v1.json",
+        "inventorySource": "https://github.com/Hexalith/Hexalith.Builds/releases/download/v6.23.3/hexalith-package-publication.v1.json",
         "projectReadmes": [],
         "ownerConfirmation": {
           "status": "confirmed",

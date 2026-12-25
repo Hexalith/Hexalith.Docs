@@ -1,6 +1,6 @@
 # Documentation launch ledger
 
-**19 December 2026 · Launch evidence incomplete.** 20 of 21 inventories are confirmed. The two Docs workflow changes require renewed owner confirmation for Hexalith.Docs. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**25 December 2026 · Launch evidence incomplete.** Owners have confirmed 19 of 21 inventories. The Docs workflow and Builds gitlink now use [Builds v6.23.3](https://github.com/Hexalith/Hexalith.Builds/releases/tag/v6.23.3). Docs and Builds need fresh owner confirmation at the new revisions. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 known packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
@@ -9,7 +9,7 @@ The module registry owns the expected package inventory. Record a release versio
 | Hexalith.AI.Tools | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.Agents | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
 | Hexalith.BmadSkills | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
-| Hexalith.Builds | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.Builds | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
 | Hexalith.ChatBot | Pending | Pending | Unverified | Confirmed (3) | 0 of 3 verified |
 | Hexalith.CiCd | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
 | Hexalith.Commons | Pending | Pending | Unverified | Confirmed (12) | 0 of 12 verified |
@@ -364,7 +364,7 @@ The offline [21-repository signals and agent-rules baseline audit](tickets/epic-
 
 | Forecast | Outstanding work | Comparison still needed |
 | --- | --- | --- |
-| Release and package verification | 16 confirmed publishers, 103 known IDs, one pending inventory | Project completion against the maintainer-confirmed stabilization start. |
+| Release and package verification | 15 confirmed publishers with 101 IDs, two proposed Builds IDs and an unconfirmed empty Docs inventory (103 known IDs across 16 publishers) | Project completion against the maintainer-confirmed stabilization start. |
 | Level 1 acceptance | 21 migrations, including both pilots | Project completion against the maintainer-confirmed launch target. |
 
 Neither finish date can be calculated from counts alone. The launch maintainer needs measured pilot review, release and per-ID verification rates plus available owner days, accounting for holidays and shared reviewers. The 10 December stabilization assumption and December launch target are historical.

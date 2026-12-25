@@ -467,6 +467,22 @@ class SourceTests(unittest.TestCase):
                 check_source(ROOT, row, "a" * 40, [], {"D-README"})
             self.assertIn(COPILOT, tree.call_args.args[2])
 
+    def test_builds_audits_pinned_python_helpers_but_not_test_fixtures(self):
+        row = {"name": "Hexalith.Builds", "packages": self.packages}
+        helper = "Github/lib/checks/sample.py"
+        self.contents.update({
+            CHECKER: "D-README",
+            "Github/lib/tests/fixtures/broken.py": "D-UNKNOWN",
+            helper: "D-PACKAGE",
+        })
+        rules = {"D-README", "D-PACKAGE"}
+        with patch("registry_sources.GitTree", return_value=self.tree) as tree:
+            check_source(ROOT, row, "a" * 40, [], rules)
+            self.contents[helper] = "D-UNKNOWN"
+            with self.assertRaisesRegex(ValueError, "checks/sample.py.*D-UNKNOWN"):
+                check_source(ROOT, row, "a" * 40, [], rules)
+            self.assertIn("Github/lib", tree.call_args.args[2])
+
     def test_unknown_checker_and_instruction_ids_report_the_origin(self):
         for path in (CHECKER, "hexalith-llm-instructions.md", *DOCS_CHECKERS):
             self.contents[path] = "D-README D-UNKNOWN"
