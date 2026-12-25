@@ -1,32 +1,32 @@
 # Documentation launch ledger
 
-**25 December 2026 · Launch evidence incomplete.** One inventory remains confirmed and 20 need owner review. Level 1 acceptance stands at 0 of 21 repositories. Republish verification stands at 0 of 103 known package IDs, with four package counts still unknown. [Inventory reconciliation](#inventory-reconciliation-on-25-december-2026) · [Launch checkpoints](#launch-checkpoints) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**25 December 2026 · All 21 inventories confirmed.** The 16 publishers have 103 package IDs awaiting verification. Five repositories have approved empty sets. Level 1 acceptance stands at 0 of 21 repositories. [Inventory renewal](#inventory-renewal-on-25-december-2026) · [Launch checkpoints](#launch-checkpoints) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
 | Repository | Level 1 date / reviewer role | Readability | Hosted docs check | Owner inventory review | Verified republish count |
 | --- | --- | --- | --- | --- | --- |
-| Hexalith.AI.Tools | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.Agents | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
+| Hexalith.AI.Tools | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Agents | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
 | Hexalith.BmadSkills | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
-| Hexalith.Builds | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.ChatBot | Pending | Pending | Unverified | Pending (3 proposed) | 0 of 3 verified |
-| Hexalith.CiCd | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.Commons | Pending | Pending | Unverified | Pending (12 proposed) | 0 of 12 verified |
-| Hexalith.Conversations | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.EventStore | Pending | Pending | Unverified | Pending (14 proposed) | 0 of 14 verified |
-| Hexalith.Folders | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.FrontComposer | Pending | Pending | Unverified | Pending (8 proposed) | 0 of 8 verified |
-| Hexalith.McpCli | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.Memories | Pending | Pending | Unverified | Pending (10 proposed) | 0 of 10 verified |
-| Hexalith.Parties | Pending | Pending | Unverified | Pending (11 proposed) | 0 of 11 verified |
-| Hexalith.Platform | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
-| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | Pending (2 proposed) | 0 of 2 verified |
-| Hexalith.Projects | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.Tenants | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
-| Hexalith.Timesheets | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
-| Hexalith.Works | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
+| Hexalith.Builds | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.ChatBot | Pending | Pending | Unverified | Confirmed (3) | 0 of 3 verified |
+| Hexalith.CiCd | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Commons | Pending | Pending | Unverified | Confirmed (12) | 0 of 12 verified |
+| Hexalith.Conversations | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
+| Hexalith.Docs | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.EventStore | Pending | Pending | Unverified | Confirmed (14) | 0 of 14 verified |
+| Hexalith.Folders | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.FrontComposer | Pending | Pending | Unverified | Confirmed (8) | 0 of 8 verified |
+| Hexalith.McpCli | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.Memories | Pending | Pending | Unverified | Confirmed (10) | 0 of 10 verified |
+| Hexalith.Parties | Pending | Pending | Unverified | Confirmed (11) | 0 of 11 verified |
+| Hexalith.Platform | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.PolymorphicSerializations | Pending | Pending | Unverified | Confirmed (2) | 0 of 2 verified |
+| Hexalith.Projects | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.Tenants | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
+| Hexalith.Timesheets | Pending | Pending | Unverified | Confirmed (6) | 0 of 6 verified |
+| Hexalith.Works | Pending | Pending | Unverified | Confirmed (5) | 0 of 5 verified |
 
 ## Inventory reconciliation on 25 December 2026
 
@@ -35,6 +35,12 @@ At [Docs `d2f75e10`](https://github.com/Hexalith/Hexalith.Docs/commit/d2f75e102a
 The [owner review procedure](../../docs/development.md#review-inventory-and-forecast-capacity) applies separately to each pinned revision and exact ID set, including empty sets. Review the two pilots first. Repeat the check on each pin change. A pending row earns no exemption, release credit or migration acceptance. The [continued visibility approvals](#continued-visibility-on-20-december-2026) cover Docs `ee4044af` only.
 
 The [pinned checker](https://github.com/Hexalith/Hexalith.Docs/actions/runs/51790031855/job/160109006235) passed in warning mode using Builds v6.23.3. The [remaining CiCd work](tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md#rollout-dependencies-on-25-december-2026) distinguishes that run from managed delivery and pilot acceptance.
+
+## Inventory renewal on 25 December 2026
+
+The owner approved all 20 pending sets at the revisions selected by Docs `161c398d01c3cbea3b2f5c711e91252863edcf4b`. The [registry](../../docs/module-registry.json) records the exact IDs and full source SHA for each of the 19 direct pins and for Docs itself. Docs package inputs stayed unchanged through recording. The external BmadSkills approval remains valid at its original revision.
+
+AI.Tools, CiCd, Docs and Platform join BmadSkills with approved empty sets. Only package verification is inapplicable to those five repositories. Commons still needs verification for all 12 IDs and PolymorphicSerializations for both IDs. No release, gallery, exposure or Level 1 credit follows from these approvals. Repeat the [inventory review](../../docs/development.md#review-inventory-and-forecast-capacity) for any changed source or ID set.
 
 ## Pilot evidence on 20 November 2026
 
@@ -384,7 +390,7 @@ The offline [21-repository signals and agent-rules baseline audit](tickets/epic-
 
 | Forecast | Outstanding work | Comparison still needed |
 | --- | --- | --- |
-| Release and package verification | 103 proposed IDs across 16 publishing repositories. AI.Tools, CiCd, Docs and Platform have unknown counts. Only BmadSkills is exempt. | Recalculate after owner confirmations and compare completion with the maintainer-confirmed stabilization start. |
+| Release and package verification | 103 confirmed IDs across 16 publishers. Five repositories are exempt. No unknown counts remain. | Compare projected completion with the maintainer-confirmed stabilization start. |
 | Level 1 acceptance | 21 migrations, including both pilots | Project completion against the maintainer-confirmed launch target. |
 
 Neither finish date can be calculated from counts alone. The launch maintainer needs measured pilot review, release and per-ID verification rates plus available owner days, accounting for holidays and shared reviewers. The 10 December stabilization assumption and December launch target are historical.
@@ -398,7 +404,7 @@ This evidence follows [PRD §8.3](prd-docs-2026-11-09/prd-docs-2026-11-09.md#83-
 | 1. Outside Try it trial | Open. After both agent qualifications and the live link, an eligible newcomer must complete the [unaided 20-minute route](../../docs/stranger-test.md) from the organization page on their own clean machine. Confirm the backup tester. |
 | 2. Level 1 | Open. 0 of 21 accepted. Collect dated reviewer, readability, pinned Docs and hosted fail-mode evidence for each row, starting with the [pilots](#pilot-checks-on-19-december-2026). |
 | 3. Timed quickstarts | Open. [No qualifying timing](#first-run-results). Record calibration and the latest eligible results for every published block. On one Platform candidate, require two passes in three independent clean sessions per route, separately for Run it (first call within 15 minutes) and Try it (seven modules and same-tenant create/list within 20 minutes). |
-| 4. Republished packages | Open. 0 of 103 known IDs verified. [Renew each pending inventory](#inventory-reconciliation-on-25-december-2026), then check the release version, tagged source, selected README and rendered NuGet page and links for every approved ID. |
+| 4. Republished packages | Open. 0 of 103 [confirmed IDs](#inventory-renewal-on-25-december-2026) verified. Check the release version, tagged source, selected README and rendered NuGet page and links for each ID. |
 | 5. Organization front door | Open. The organization maintainer verifies the in-scope profile and chosen pins signed out. Withhold the Try it link until both agent routes qualify. |
 | 6. Community and reporting | Open. Verify public community files, inheritance without local overrides and private vulnerability reporting across public repositories. |
 | 7. Agent rules | Open. Docs and AI.Tools verified all six entry points. The other 19 repositories still need evidence for all three entry points. |
