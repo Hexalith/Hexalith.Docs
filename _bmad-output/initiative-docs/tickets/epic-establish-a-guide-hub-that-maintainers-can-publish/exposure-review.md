@@ -1,6 +1,6 @@
 # Publication exposure review
 
-**19 December 2026.** The [continued visibility check](../../launch-ledger.md#continued-visibility-review-on-19-december-2026) covers the public catalog revision. Verify the new compressed private record against the digest there before reviewing it. The security disposition and separate Docs authorization remain pending. The 18 December decision below retains its original scope.
+**20 December 2026.** The [Docs authorization and security disposition](../../launch-ledger.md#continued-visibility-on-20-december-2026) close continued visibility review for Docs `ee4044af845a4cb8cfb6b44f30dc094c501bfcee` only. The private review covers the [19 December interval](../../launch-ledger.md#continued-visibility-review-on-19-december-2026) and intervening versions through the 18:32 UTC inventory. Verify each private record against the ledger digest before use. Reconcile any subsequent candidate separately.
 
 **18 December 2026.** The security maintainer approved the exact Docs candidate and reviewed inventory in a dated private record. The [final verification](../../launch-ledger.md#security-disposition-and-final-check) matched all 21 public revisions and both controls on all 22 targets. This closes the exposure review for that candidate. The earlier open results below describe the checks before approval.
 

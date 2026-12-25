@@ -1,6 +1,6 @@
 # Documentation launch ledger
 
-**24 December 2026 · Launch evidence incomplete.** 19 of 21 inventories are confirmed. The new AI.Tools pin and the two Docs workflow changes require renewed inventory confirmation from their respective owners. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 known packages. The confirmed catalog is publicly accessible. Its continued visibility needs immediate maintainer review. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
+**24 December 2026 · Launch evidence incomplete.** 19 of 21 inventories are confirmed. The new AI.Tools pin and the two Docs workflow changes require renewed inventory confirmation from their respective owners. Level 1 acceptance stands at 0 of 21 repositories and republish verification at 0 of 103 known packages. Both [continued visibility approvals](#continued-visibility-on-20-december-2026) cover Docs `ee4044af` only. [Publication and release decisions](#publication-and-release-decisions) · [Ten launch gates](#launch-gates-on-19-december-2026)
 
 The module registry owns the expected package inventory. Record a release version and verified count when a maintainer republishes. The hosted check column tracks passing fail-mode runs. A pending or empty acceptance date leaves the migration open. Keep this planning record out of public documentation.
 
@@ -286,7 +286,19 @@ Engineering verified secret scanning and push protection independently through a
 
 From 07:52:06 to 07:52:09 UTC, 13 of the 21 public tips had advanced since the 18 December final check. Across 96 commits and 107 parent comparisons there were 23 added planning paths, 36 changed, one removed and zero additional paths changed only in history. The public trees held 689 entries in `_bmad/` and 128,986 in `_bmad-output/`. The separate comparison from the current pins to public tips overlaps this interval. The compressed private review record has SHA-256 `0fd1a7449a82f06539dc56a19e583aedf39a12e0b423794dca5c3f0abc901695`.
 
-**Both decisions pending for maintainer review.** The security maintainer must [review all intervening versions privately](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/exposure-review.md#recheck-and-close), refresh the controls and tips and record a dated disposition. The Docs maintainer must separately authorize continued visibility of the exact public SHA. These follow-up notes and authoring changes are outside the observed commit. Reconcile any subsequent candidate separately.
+Both decisions were pending on 19 December. See the [subsequent Docs authorization](#continued-visibility-on-20-december-2026).
+
+### Continued visibility on 20 December 2026
+
+**Continued visibility approved for one revision.** The Docs authorization covers [Hexalith.Docs `ee4044af845a4cb8cfb6b44f30dc094c501bfcee`](https://github.com/Hexalith/Hexalith.Docs/commit/ee4044af845a4cb8cfb6b44f30dc094c501bfcee) only. Engineering rechecked public `main` at 18:19:44 UTC and recorded the authorization privately outside that commit. This ledger update and all later changes require separate reconciliation.
+
+Engineering verified secret scanning and push protection independently through authenticated GitHub settings reads from 18:17:34 to 18:17:46 UTC. Each control was enabled on all 22 distinct targets, with zero disabled or unverified. All seven prior archive digests matched.
+
+From 18:17:46 to 18:17:54 UTC, 20 of 21 public tips had advanced since the 19 December check. Across 425 commits and 488 parent comparisons, 139 planning paths were added, 89 changed, 20 removed and 378 changed only in history. Docs accounted for 15 commits and retained all 19 gitlinks. The compressed private inventory has SHA-256 `8f1819e77046792ac961ebe71f5e79730e082af8f8014985a727f2972a8da4da`.
+
+At 18:32 UTC three public tips had advanced by seven commits and eight parent comparisons. Two planning paths were added and one changed. Docs remained at the authorized revision. The supplemental private inventory has SHA-256 `e8282df7f5101f0443b7d7ac7656ba37efbe83d5584e39c39b53f1cd786158e1`.
+
+The security maintainer attested to private review of all 21 repositories and intervening versions through that inventory, completion of all required remediation and approval of the same Docs revision. Engineering independently verified both controls on all 22 targets from 18:32:50 to 18:33:02 UTC. All 21 public tips matched from 18:33:02 to 18:33:10 UTC. The separate private disposition recorded at 18:33:54 UTC covers 603 parent comparisons across the three review intervals. Its SHA-256 is `27d3690ff95ac495d0b7a1941f7fc4840b043af1a9796d94389e484a6cfff342`.
 
 ### Pilot checks on 19 December 2026
 
@@ -382,6 +394,6 @@ This evidence follows [PRD §8.3](prd-docs-2026-11-09/prd-docs-2026-11-09.md#83-
 | 5. Organization front door | Open. The organization maintainer verifies the in-scope profile and chosen pins signed out. Withhold the Try it link until both agent routes qualify. |
 | 6. Community and reporting | Open. Verify public community files, inheritance without local overrides and private vulnerability reporting across public repositories. |
 | 7. Agent rules | Open. Docs and AI.Tools verified all six entry points. The other 19 repositories still need evidence for all three entry points. |
-| 8. Public Docs and overview | [Signed-out access verified](#public-catalog-on-19-december-2026) at the observed SHA. The separate exposure decision remains open under gate 10. |
+| 8. Public Docs and overview | [Signed-out access verified](#public-catalog-on-19-december-2026) at the observed SHA. The [continued visibility approvals](#continued-visibility-on-20-december-2026) cover the subsequent Docs revision `ee4044af`. |
 | 9. Kubernetes | Open. Record one independent, unaided, untimed local-cluster run through the documented McpCli result. |
-| 10. Exposure and archives | Open. Obtain the [current visibility disposition](#continued-visibility-review-on-19-december-2026) and record the organization maintainer's applied decision for every archive candidate. |
+| 10. Exposure and archives | Open. [Visibility approved](#continued-visibility-on-20-december-2026) for Docs `ee4044af` only. Record the organization maintainer's applied decision for every archive candidate. |
