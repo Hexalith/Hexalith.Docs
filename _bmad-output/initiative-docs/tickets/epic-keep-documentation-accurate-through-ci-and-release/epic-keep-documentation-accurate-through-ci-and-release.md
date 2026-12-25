@@ -56,13 +56,19 @@ The same rules run locally and in CI. Package examples and publishing are verifi
 
 ## Done when
 
-The shared enforcement and verification pipeline is ready for pilot and repository migrations: `Hexalith.Docs` offline paired, sample, published-README, agent-rule, and live-link checks pass without blocking defects; `Hexalith.Builds` releases the full docs checker, stage-3 sample step, and `docs(readme)` patch selector; `Hexalith.CiCd` delivers managed knobs, suppressions, commit-lint planning-ID bans, guard protection, and the FR-40 Sonar disposition; `Hexalith.AI.Tools` publishes the `<= 100`-line documentation rules and AD-12 quickstart exception; and `Hexalith.Docs` workflow and submodule pins match those released revisions.
+The shared pipeline is ready for pilot and repository migrations when all five checks pass.
+
+1. `Hexalith.Docs` passes the paired, sample, published-README, agent-rule and live-link checks without blocking defects.
+2. `Hexalith.Builds` releases the full docs checker, stage-3 sample step and `docs(readme)` patch selector.
+3. `Hexalith.CiCd` delivers managed settings, suppressions, the planning-ID ban in commit lint, guard protection and shared SonarQube Cloud analysis with hosted evidence under R8.
+4. `Hexalith.AI.Tools` publishes the documentation rules in at most 100 lines with the AD-12 quickstart exception.
+5. The `Hexalith.Docs` workflow and submodule pins match the qualified revisions.
 
 ## Boundaries
 
 - Epic 2 owns the shared enforcement tooling, verification scripts, CI/release pipeline rules, and shared agent rules across `Hexalith.Docs`, `Hexalith.Builds`, `Hexalith.CiCd`, and `Hexalith.AI.Tools`.
 - Out of Epic 2 (owned downstream): per-repository migrations and the 103 live package republishes / NuGet gallery reviews (`R3` / `FR-15`, `NFR-2`) belong to Epic 3 (`3.1`–`3.21`); `Hexalith.BmadSkills` caller wiring belongs to `3.7`; EventStore’s hosted ≤ 2-minute CI timing measurement (`NFR-7`) belongs to `3.11`; and `Hexalith/.github` caller wiring belongs to Epic 5 (`5.1`).
-- The CI, link-check, and suppression reconciliations (`FR-41`, `FR-45`, `FR-46`) remain assigned to their source owners, and `FR-40` (SonarQube Cloud) remains open pending the `Hexalith.CiCd` / owner disposition.
+- The CI, link-check and suppression reconciliations (`FR-41`, `FR-45`, `FR-46`) remain assigned to their source owners. The owner selected shared CI for `FR-40`. CiCd policy approval and hosted delivery remain outstanding.
 
 ## References
 
@@ -72,6 +78,9 @@ The shared enforcement and verification pipeline is ready for pilot and reposito
 - retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md
 
 ## Notes
+
+- Source conflict: R8 (parent R40, FR-40) requires shared analysis. CiCd AD-7, AD-12, AD-14 and AD-21 restrict CI credentials and retire the legacy Sonar token. Builds v6.23.3 has no shared scanner path.
+- Decision: 2026-12-25 — The owner retained R8. [Story 2.7](tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de.md) requires CiCd to obtain the policy amendments and deliver SonarQube Cloud through shared CI. Each in-scope .NET repository must report quality gate and coverage on `main`. This scope decision grants no credential access, registry change or adoption credit.
 
 - Decision: 2026-12-19 — After the rejected Epic 2 retrospective, keep Epic 2 as the single shared enforcement capability (`2.4`–`2.8` added for `Hexalith.Docs` remediation plus `Hexalith.Builds`, `Hexalith.CiCd`, and `Hexalith.AI.Tools` deliveries) and leave built stories `2.1`–`2.3` untouched as the initial `Hexalith.Docs` pass. Per-repository migrations, 103 live package republishes (`NFR-2`), `BmadSkills` caller (`3.7`), EventStore hosted CI timing (`3.11`), and `Hexalith/.github` caller (`5.1`) remain in Epics 3 and 5 to avoid circular dependencies.
 - Decision: 2026-12-19 (superseded by the `2.4`/`2.9` split below) — Slice remediation and cross-repo deliveries into 5 stories (`2.4`–`2.8`): `2.4` lands the shared Markdown/fence/`D-PROMPT` parser, capped summary helper, paired checker, CI wiring, and live-link/audit hardening first; `2.5` fixes `.NET` sample restore and publisher coverage after `2.4`; `2.8` (`Hexalith.AI.Tools`) can run in parallel with `2.5`–`2.7` after `2.4`; `2.6` (`Hexalith.Builds`) waits on `2.4` and `2.5`; `2.7` (`Hexalith.CiCd`) waits on `2.6`. Detail `2.4` and `2.5` now; keep `2.6`–`2.8` thin until pickup.

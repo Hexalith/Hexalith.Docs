@@ -137,24 +137,32 @@ references = [
 id = 7
 type = "story"
 title = "Deliver docs knobs, suppressions, commit-lint ban, and Sonar decision in CiCd"
-description = "The CiCd maintainer renders readmeSamples and documentation suppressions in hexalith-ci.json, bans planning IDs in commit subjects and scopes, delivers the released Builds tag and entry-point/dev-container guards to managed modules, enacts the owner's FR-40 SonarQube Cloud disposition, and advances the Hexalith.Docs CiCd pin."
-verify = "Confirm managed module configuration renders readmeSamples and suppressions, rejects planning IDs in commit lint, pins the released Builds tag, advances the Hexalith.Docs CiCd pin, and reflects either an admitted Sonar path or recorded FR-40 descope."
+description = "CiCd delivers managed documentation checks, protected entry points and dev containers, the planning-ID ban and shared SonarQube Cloud analysis for .NET repositories. The Docs maintainer adopts the verified CiCd revision."
+verify = "Compare a managed module’s local and hosted checks with the released Builds contract, test guard failures, verify quality gate and coverage on main, and match the Docs pin to the delivered CiCd policy."
 covers = ["R1", "R2", "R3", "R8", "R9", "R10", "R11", "R14"]
 invariants = ["NFR-3", "NFR-5", "NFR-7", "NFR-9"]
 context = [
     "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "_bmad-output/initiative-docs/launch-ledger.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-full-docs-checker-sample-step-and-release-selector-in-builds-plan.md",
+    "_bmad-output/initiative-docs/prd-docs-2026-11-09/prd-docs-2026-11-09.md",
+    "references/Hexalith.CiCd/_bmad-output/initiative-cicd/architecture-cicd-2026-11-07/architecture-cicd-2026-11-07.md",
+    "references/Hexalith.CiCd/docs/ad-12-native-readme-samples.md",
+    "docs/documentation-standard.md",
+    "docs/module-registry.json",
+    "docs/development.md",
 ]
 after = [6]
 hitl = true
 risk = "medium"
 refine = true
-unknown = "Has the owner decided whether Hexalith.CiCd will admit a SonarQube Cloud workflow path or descope FR-40 and clear legacy sonarKey values?"
 references = [
+    "handoff — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-full-docs-checker-sample-step-and-release-selector-in-builds-plan.md",
+    "sample transition — references/Hexalith.CiCd/docs/ad-12-native-readme-samples.md",
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "evidence — _bmad-output/initiative-docs/launch-ledger.md",
 ]
-notes = ["Builds v6.23.3 resolves to d9c91e14376677edf7483a9b085b383963930d4f. Docs PR #6 passed both checks on the candidate tree in run 51710227013. Confirm managed inputs with Builds and retain pilot hooks until delivery reaches each pilot."]
+notes = ["Builds v6.23.3 resolves to d9c91e14376677edf7483a9b085b383963930d4f. Docs PR #6 passed both checks on the candidate tree in run 51710227013. Confirm managed inputs with Builds and retain pilot hooks until delivery reaches each pilot.", "Decision: 2026-12-25 — Retain FR-40. Report SonarQube Cloud quality gate and coverage on main through shared CI for in-scope .NET repositories."]
 
 [[entry]]
 id = 8
