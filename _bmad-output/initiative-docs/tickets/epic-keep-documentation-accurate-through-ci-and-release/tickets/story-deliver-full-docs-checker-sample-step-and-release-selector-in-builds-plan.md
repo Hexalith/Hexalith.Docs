@@ -1,12 +1,10 @@
 ---
 title: "Deliver full docs checker, sample step, and release selector in Builds"
 ticket: 6
-status: blocked
+status: built
 baseline_revision: "ee4044af845a4cb8cfb6b44f30dc094c501bfcee"
 interactive: true
 review: medium
-blocked_at: "2026-12-25"
-blocked_reason: "R11 and R20 require both hosted Docs jobs on e5e1e185. Await the separate security disposition and Docs authorization for public verification of that exact commit."
 ---
 
 # Released Builds checker and Docs adoption
@@ -50,19 +48,25 @@ The [story verification commands](story-deliver-full-docs-checker-sample-step-an
 
 ### Hosted comparison
 
-| Job | Local command on the candidate | Output | Hosted result |
+[Docs PR #6](https://github.com/Hexalith/Hexalith.Docs/pull/6) contains only adoption commit `e5e1e1856ca3a766af12c6d725f7f6274fa90af9`. [Documentation run 51710227013](https://github.com/Hexalith/Hexalith.Docs/actions/runs/51710227013) passed on attempt 1 on 25 December 2026. Both jobs checked out the PR test merge `60bcf5ac85387ceeb927eb82418b556cfbbe5019`. Git verified both parents and the identical candidate tree `782f2ffb622988a5d5d85fa924249529860898be`. The checker job also checked out Builds `d9c91e14376677edf7483a9b085b383963930d4f`.
+
+A second local replay used the exact PR test merge with depth one, no submodules and a separate pinned Builds checkout. The registry output matched this shallow replay, including the notice about unavailable Docs approval history. The paired stdout and standalone JSONL each matched both local checkouts byte for byte. The checker totals and suppression counts agreed separately from the elapsed times.
+
+| Job | Local command on the candidate | Local result | Hosted result |
 | --- | --- | --- | --- |
-| Documentation registry | `python3 scripts/docs_paired_check.py --repo Hexalith.Docs --committed --mode config` | Exit 0, zero findings, zero suppressed. Stdout SHA-256 `489aaf7b076603c0441d130c3528558f765076ef6f4389ef3942fe9769322f6d`. | NOT VERIFIED |
-| Documentation check | `python3 references/Hexalith.Builds/Github/lib/docs_check.py --root . --mode warn --repository Hexalith/Hexalith.Docs` | Exit 0 in 0.051 s. One `D-COMMUNITY` report at `LICENSE:1`, zero fail and zero suppressed. JSONL SHA-256 `c36c5dca1e3b789531836068b2326d515b76a7b69cc15a0658fc76bc4dff6e01`. | NOT VERIFIED |
+| [Documentation registry](https://github.com/Hexalith/Hexalith.Docs/actions/runs/51710227013/job/159852377672) | `python3 scripts/docs_paired_check.py --repo Hexalith.Docs --committed --mode config` | Exit 0, zero findings, zero suppressed. Stdout SHA-256 `489aaf7b076603c0441d130c3528558f765076ef6f4389ef3942fe9769322f6d`. | Exit 0, zero findings, zero suppressed. The paired step took 0.150 s from command to summary. The registry validated 21 entries with two inventories pending. All 169 tests passed in 2.977 s. |
+| [Documentation check](https://github.com/Hexalith/Hexalith.Docs/actions/runs/51710227013/job/159852377881) | `python3 references/Hexalith.Builds/Github/lib/docs_check.py --root . --mode warn --repository Hexalith/Hexalith.Docs` | Exit 0 in 0.051 s on the candidate and 0.024 s on the PR test merge. JSONL SHA-256 `c36c5dca1e3b789531836068b2326d515b76a7b69cc15a0658fc76bc4dff6e01`. | Exit 0 in 0.019 s. The hub profile reported the same single `D-COMMUNITY` advisory at `LICENSE:1`, zero fail and zero suppressed. Confirm rights before adding a local MIT license. |
 
-The maintainer must confirm rights before supplying a local MIT license. The two jobs have different responsibilities. Compare each with its own local result.
+The hosted registry and checker logs have SHA-256 `fbfb06dc23333492b32b4568072301ac0bbfc80ae8d3d36809563b60d5308897` and `b585677eaa9173a647c2ebc1bd7e415faa3aef5d0decb84b9fcb08fbd66f57c3`, respectively. The shallow replay passed all 169 tests, log SHA-256 `b2914326757cd31af885426ac26b971a9ddd066455bc0c3a0337b8dd7c96d50a`.
 
-**R11 and R20 remain open.** The [latest hosted Docs run at the check](https://github.com/Hexalith/Hexalith.Docs/actions/runs/50652986697) covered `ee4044af` with the earlier pins. The previous visibility approval covers only that revision. The security disposition and Docs authorization for the exact adoption candidate are separate from adoption and from inventory approval. Keep the candidate local pending that decision. The Docs workflow runs on a PR targeting main or a main push. Compare the hosted checkout SHA and tree before claiming parity. Record both job URLs and timing outside the tested commit. Story 2.7 waits for these results.
+**R11 and R20 passed.** The released checker, matching pins and both local-to-hosted comparisons satisfy the adoption criteria. Story 2.6 is ready for review. PR #6 remains open. Story 2.7 owns managed delivery, including the separate Sonar decision. Neither pilot hook changed.
 
-**Visibility checks.** Engineering verified both controls on 22 of 22 targets and refreshed all 21 public tips at 00:34 and 00:54 UTC on 25 December. The private comparison records have SHA-256 `7f97d672034ad3aecc2147c384746ac2631962a196fcdf8f5bba2da2ba27a44c` and `c4fa52be30cad7cca5767a2dcec7153b662687b805bb2db92fadb813bce2aa89`. The separate candidate comparison has SHA-256 `6dcd6ca4c48704bffae3a9b89a02f657187022ec4a8d042eefec4a1187dd452f`. Refresh controls and reconcile further tip changes before disposition. This evidence commit sits outside the candidate.
+**Visibility checks.** Engineering verified both controls on 22 of 22 targets and refreshed all 21 public tips at 00:34 and 00:54 UTC on 25 December. The private comparison records have SHA-256 `7f97d672034ad3aecc2147c384746ac2631962a196fcdf8f5bba2da2ba27a44c` and `c4fa52be30cad7cca5767a2dcec7153b662687b805bb2db92fadb813bce2aa89`. The separate candidate comparison has SHA-256 `6dcd6ca4c48704bffae3a9b89a02f657187022ec4a8d042eefec4a1187dd452f`. At 02:33 UTC engineering reconciled four external branch advances and rechecked both controls on all 22 targets and all 21 public tips. The candidate and its inputs stayed fixed. The supplemental comparison has SHA-256 `c9ebf846a59c92baf15e9f88274f4a238372b93e6a062fab9ca82877ae46509a`. The private authorization record for the exact public PR candidate has SHA-256 `5f1907e11ce3b83975a81975a89c5951175a3a43e1cf17c3f1ffe19819c42783`. Later evidence commits remain local.
 
 ## Review
 
 An independent reviewer completed both passes at medium depth over the adoption diff and its callers. The reviewer caught an off-by-one citation for the checker timing. The corrected reference points to line 524. No blocking or rejected findings. The publication verifier defaults to the historical Builds confirmation at `94e0d13a`. The current forecast withholds credit until the owner reconfirms the new pin. The HTTPS receipt passed separate verification.
 
 A separate Git fixture verified that clean working files cannot mask a pinned unknown rule and invalid working files cannot override a clean pin. The missing entry point failed after isolating it from the unknown helper case.
+
+The independent reviewer also checked the hosted comparison and the Story 2.7 handoff. Both passed without findings. The reviewer used the saved comparisons and local logs. Engineering checked the original hosted logs, private authorization and current PR state separately.
