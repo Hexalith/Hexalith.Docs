@@ -106,7 +106,9 @@ Default to NuGet.org with an upstream override. Pin direct references and check 
 
 ## Verification
 
+The 24 December amendment to [AD-9](../../../architecture-docs-2026-11-11/architecture-docs-2026-11-11.md#ad-9--readme-samples-run-as-one-builds-step) supersedes the original framework override in the built plan. Preserve the earlier run as historical evidence.
+
 - `run-with-temp python3 -m unittest discover -s scripts/tests` — all pass.
 - `run-with-temp python3 scripts/validate_registry.py --check-sources` — validate 21 entries against local history, 19 direct checkouts and the BmadSkills pin.
 - `python3 scripts/docs_paired_check.py --repo Hexalith.Docs --mode fail` — no blocking findings.
-- Inside `run-with-temp`, run `python3 scripts/verify_readme_samples.py --repo "$fixture" --pack --json` on SDK 11. Repeat with `--tfm net10.0` (runtime installed, matching targeting pack absent). Inspect package sources, versions and stdout for real external C and Microsoft.NETCore.App.Ref. After verification remove A or B or leave only higher versions. With originals upstream and cached, expect four failures before execution.
+- Inside `run-with-temp`, run `python3 scripts/verify_readme_samples.py --repo "$fixture" --pack --json` on SDK 11. Repeat with `--tfm net11.0` in an isolated SDK 11 copy (runtime installed, matching targeting pack absent). Reject other targets and SDK majors. Inspect package sources, versions and stdout for real external C and Microsoft.NETCore.App.Ref. After verification remove A or B or leave only higher versions. With originals upstream and cached, expect four failures before execution.

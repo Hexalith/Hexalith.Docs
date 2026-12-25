@@ -8,7 +8,7 @@ paradigm: distributed ownership with a shared validation pipeline
 scope: documentation authoring, package distribution, first-run evidence and publication
 status: final
 created: 2026-11-11
-updated: 2026-12-19
+updated: 2026-12-24
 binds: [hub, migration, package, first-run, publication]
 sources:
   - ../prd-docs-2026-11-09/prd-docs-2026-11-09.md
@@ -44,15 +44,15 @@ companions: [.memlog.md]
 
 | Inherited | From | Binds here |
 | --- | --- | --- |
-| CiCd AD-1 | Hexalith.CiCd spine | A commit's CI result depends only on that commit. `hexalith-ci.json` is complete, so every documentation knob is rendered explicitly (amendment pending). |
+| CiCd AD-1 | Hexalith.CiCd spine | CI reads the committed configuration. At rollout, render all three documentation settings explicitly. Existing omissions mean docs off, no suppressions and samples disabled. |
 | CiCd AD-2 | Hexalith.CiCd spine | Builds code names no module. All variation comes from `hexalith-ci.json` and the perimeter. |
 | CiCd AD-3 | Hexalith.CiCd spine | Documentation settings are set in CiCd `setup/<Repo>.yml`. Unknown keys fail. |
 | CiCd AD-4, AD-7 | Hexalith.CiCd spine | Module agents never edit `.github/workflows/`, `hexalith-ci.json`, `dependabot.yml`, the Builds gitlink or the `hexalith-cicd` marker block. Their tokens can't push workflows. |
 | CiCd AD-10, AD-16, AD-17 | Hexalith.CiCd spine | Releases come from commit analysis. Amendment pending: the module `docs(readme)` patch rule (AD-11). |
 | CiCd AD-11 | Hexalith.CiCd spine | The checker and Docs tooling are Python 3.12 or later, standard library only. `run:` steps invoke scripts. Downloaded binaries are SHA-256 checked. |
-| CiCd AD-12 | Hexalith.CiCd spine | The docs check runs in the prepare step after the stage-1 guard. The README-sample step joins stage 3 (amendment pending). |
+| CiCd AD-12 | Hexalith.CiCd spine | Approved 24 December 2026. Run offline documentation checks after the guard in prepare, even without a solution. End stage 3 with the enabled README samples before environment setup. |
 | CiCd AD-14 | Hexalith.CiCd spine | No hook action calls Builds. The CI job holds only the pull-only registry pair. |
-| CiCd AD-15 | Hexalith.CiCd spine | `check.py` runs the same docs check locally. There is no pre-push hook. |
+| CiCd AD-15 | Hexalith.CiCd spine | `check.py` runs the same offline check and optional sample executor locally. Hosted Debug/source qualification and hooks stay in CI. |
 | CiCd AD-18 | Hexalith.CiCd spine | The nightly run dispatches every adopted module's release, subject to release eligibility, CI and dispatch results. Publication requires per-package evidence (AD-11). |
 | CiCd AD-20 | Hexalith.CiCd spine | Documentation adds no Builds workflow. Standalone callers reuse the checker script. |
 | CiCd AD-21 | Hexalith.CiCd spine | `SONAR_TOKEN` is a legacy secret that adoption removes. |
@@ -135,13 +135,14 @@ companions: [.memlog.md]
 - **Binds** "Use the package" blocks, package READMEs, CI stage 3 and package verification (FR-16, FR-19, D-QUICKSTART). Extends AD-3.
 - **Prevents** duplicate extraction scripts, hook actions calling Builds, published packages masking a missing local build and displayed samples going untested.
 - **Rule**
-  - Builds' reusable `ci.yml` runs one native README-sample step in stage 3, after unit tests and before the `after-unit-tests` hook. The step runs when the `readmeSamples` knob CiCd renders is `true` [ASSUMPTION].
-  - The step packs the same revision's stage-2 Release outputs into a temporary feed at a unique version no public feed carries. Consumers default to the framework of the repository's SDK major and may target an explicitly selected framework.
+  - Under CiCd AD-12, Builds runs one native README sample step at the end of stage 3 after successful units and any hosted `tests.debugSource` qualification. Only boolean `readmeSamples: true` enables it. Reject non-booleans and true without a solution. False or absent skips it. A failure blocks environment setup, the `after-unit-tests` hook and all subsequent tests even when documentation checks warn or are off.
+  - The step packs the same revision's stage-2 Release outputs into a temporary feed at a unique version no public feed carries. Both Builds and the Docs verifier require the .NET 11 SDK for README consumers. The only target is `net11.0`. Omit `--tfm` or specify `--tfm net11.0`. Reject any other target before packing and verify the selected SDK before consumer restore.
   - The Docs sample verifier and Builds step restore each fresh consumer with an empty private `NUGET_PACKAGES` cache. Its `NuGet.Config` clears inherited sources and fallback folders, then declares only `local-sample-feed` and one explicit upstream source.
   - In `<packageSourceMapping>`, give `local-sample-feed` the only exact match for each locally packed ID in the verified inventory (`feed_versions`). Include locally packed transitive dependencies. Map `*` to the explicit upstream source for external dependencies and framework targeting packs. [NuGet gives exact IDs precedence over the wildcard](https://learn.microsoft.com/en-us/nuget/consume-packages/package-source-mapping#package-pattern-precedence).
   - Require the packed version for each local ID the consumer uses. If a required local package or version is missing, fail verification without upstream fallback.
   - A sample is one or more consecutive `csharp` blocks, followed directly by exactly one `text` block holding the expected output. Samples sit in the root README's "Use the package" block or under a package README's `## Usage` heading [ASSUMPTION]. Earlier blocks become type files, and the last block holds the top-level statements. Each sample prints its documented result, and output must match line by line. A prompt block never directly follows a `csharp` block.
-  - The pilots' hook scripts stay until the Builds release ships. Then each hook drops its sample step. Level 1 requires same-revision hosted execution of each displayed package sample. Package and tool quickstarts each require one successful unaided candidate run before first publication (FR-57). A tool-only publisher verifies its documented first command and every package ID under AD-11.
+  - Keep pilot sample checks until native execution reaches each pilot. Coordinate removal of duplicate sample work with the module owner at that transition. Level 1 requires same-revision hosted execution of each displayed package sample. Package and tool quickstarts each require one successful unaided candidate run before first publication (FR-57). A tool-only publisher verifies its documented first command and every package ID under AD-11.
+- **Framework amendment, 24 December 2026.** Exercise targeting-pack resolution with an isolated SDK 11 installation missing the matching `Microsoft.NETCore.App.Ref`. Keep the .NET 11 runtime and package pruning metadata available. Require restore metadata to identify the explicit upstream. This supersedes the earlier alternate-framework verification case.
 - **Why** The [Epic 2 retrospective, finding 5](../tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md#diff-scope-review--behavior-verification-findings) recorded `NU1101` for `Microsoft.NETCore.App.Ref` when targeting `net10.0` on SDK 11. Mapping replaces the local-only restore rule and preserves same-revision evidence for [Story 2.5, package sample verification](../tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-fix-package-sample-consumer-restore-and-publisher-coverage.md).
 
 ### AD-10 — "Run it" runs through Platform and ends with a McpCli call
@@ -387,9 +388,9 @@ flowchart LR
 
 | Owner | Item | Needed by |
 | --- | --- | --- |
-| Hexalith.CiCd | AD-1 and AD-3: add `docs`, `readmeSamples` and documentation suppressions to the complete knob list, always rendered | Hosted docs check on the pilots |
+| Hexalith.CiCd | AD-1 and AD-3 compatibility approved 24 December 2026. Agree inputs with Builds and deliver explicit `docs`, `readmeSamples` and `docsSuppressions` through setup | Hosted docs check on the pilots |
 | Hexalith.CiCd | AD-10, AD-16, AD-17: admit the module `docs(readme)` patch rule | First republish |
-| Hexalith.CiCd | AD-12: add the README-sample step to stage 3 | AD-9 Builds release |
+| Hexalith.CiCd | AD-12 approved 24 December 2026. See the [reviewed decision](https://github.com/Hexalith/Hexalith.CiCd/blob/0ef140af89c9a5ee13e693cb4ba2dbbeca1038c2/docs/ad-12-native-readme-samples.md) and [approval record](../tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-full-docs-checker-sample-step-and-release-selector-in-builds-plan.md#cicd-approval-on-24-december-2026). | Satisfied before the next AD-9 Builds release |
 | Hexalith.CiCd | Commit-type convention: ban planning IDs in subjects and scopes (Open Question 11) | Before the waves |
 | Hexalith.CiCd | AD-7, AD-12, AD-14, AD-21: admit a Sonar analysis path, or descope FR-40 | Sonar badges |
 | Hexalith.CiCd | Guard protection for entry points and dev container files (Open Question 19) | First published block |

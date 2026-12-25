@@ -30,8 +30,8 @@ Maintainers can run README samples against packages from the same revision even 
 - **R5 — Sample extraction** WHEN reading root or package READMEs, the sample verifier shall use Story 2.4’s shared Markdown and prompt parser.
 - **R5 — Install syntax** WHEN reading install blocks, the sample verifier shall recognize both `dotnet package add` and `dotnet add package`.
 - **R5 — Same revision** WHEN packing samples, the verifier shall place the revision’s Release packages in a temporary feed at a unique unpublished version.
-- **R5 — Default framework** WHEN the caller omits `--tfm`, the sample verifier shall target the framework matching the repository’s SDK major.
-- **R5 — Selected framework** WHEN the caller supplies `--tfm`, the sample verifier shall target that framework.
+- **R5 — Default framework** WHEN the caller omits `--tfm`, the sample verifier shall require the .NET 11 SDK and target `net11.0`.
+- **R5 — Selected framework** WHEN the caller supplies `--tfm`, the sample verifier shall accept only `net11.0` and retain the same SDK checks.
 - **R5 — Cache isolation** WHEN restoring each fresh consumer, the sample verifier shall start with a separate empty private `NUGET_PACKAGES` directory.
 - **R5 — Inherited settings** WHEN preparing `NuGet.Config`, the sample verifier shall clear inherited package sources and fallback folders.
 - **R5 — Source list** WHEN preparing `NuGet.Config`, the sample verifier shall declare only `local-sample-feed` and one explicit upstream source.
@@ -61,15 +61,15 @@ Maintainers can run README samples against packages from the same revision even 
 | R5 — prompts | A prompt in place of output, a non-`text` prompt, extra words on the first non-empty prompt line or an unclosed fence | Each fails. A separate `text` prompt with the exact opening line after the output passes. | Offline parser tests |
 | R5 — isolation | Two consumers, inherited source and fallback folder, populated host cache | `packageSources` and `fallbackPackageFolders` start with `<clear />`. Only the temporary `local-sample-feed` and one explicit upstream remain. Each consumer’s `--packages` matches its own empty `NUGET_PACKAGES`. | Offline capture of XML, environment and arguments |
 | R5 — mapping | The README installs only A. A depends on locally packed B, which needs external C. The verified feed also contains unused D. | `local-sample-feed` has only exact patterns A, B and D. The upstream has only `*`. | Offline XML assertions |
-| R5 — restore | SDK 11, same graph, competing upstream B, first default then `--tfm net10.0` with the .NET 10 runtime but no installed targeting pack | Consumers target `net11.0` then `net10.0`. A and B resolve from the temporary feed at the unique packed version. Upstream supplies C and the missing `Microsoft.NETCore.App.Ref`. Both build, run and match stdout line by line. | Separate .NET smoke test with restore evidence |
+| R5 — restore | SDK 11, same graph, competing upstream B, first default then `--tfm net11.0` in an isolated SDK 11 copy without its reference pack | Both consumers target `net11.0`. A and B resolve from the temporary feed at the unique packed version. Upstream supplies C and the missing 11.x `Microsoft.NETCore.App.Ref`. Both build, run and match stdout line by line. Other targets and SDK majors fail. | Separate .NET smoke test with restore evidence and negative fixtures |
 | R5 — missing local package | After inventory verification, remove A or B in turn. Repeat with only a higher local version. Offer the required package upstream and in the host cache. | Each case exits nonzero without substituting a package or running the sample. | Separate .NET test with controlled feeds |
 | R5 — failure reporting | Change one expected line, then separately stall a `dotnet` command | A mismatch reports the differing output. A timeout stops the command. Each run fails. | Offline runner tests |
 
 Verify: Run `run-with-temp python3 -m unittest discover -s scripts/tests` offline and `python3 scripts/validate_registry.py --check-sources` with Docs history, all 19 direct checkouts and the pinned revision in `../bmadskills`. The isolation and mapping cases replace the old assertions requiring a single source and forbidding nuget.org.
 
-For the separate smoke test, use a disposable fixture with a real external NuGet dependency. Run `python3 scripts/verify_readme_samples.py --repo "$fixture" --pack --json` inside `run-with-temp`, then repeat with `--tfm net10.0`. Check resolved sources and versions alongside sample output. Repeat the missing-package cases against controlled feeds.
+For the separate smoke test, use a disposable fixture with a real external NuGet dependency. Run `python3 scripts/verify_readme_samples.py --repo "$fixture" --pack --json` inside `run-with-temp`, then repeat with `--tfm net11.0` and the matching reference pack absent from the disposable SDK copy. Check resolved sources and versions alongside sample output. Repeat the missing-package cases against controlled feeds.
 
-Check that “Review a change” in the development guide describes the two sources, private cache and framework override when the verifier ships.
+Check that “Review a change” in the development guide describes the two sources, private cache and .NET 11-only consumer target.
 
 ## References
 

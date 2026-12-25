@@ -39,7 +39,7 @@ The Builds maintainer releases one tested tag that lets contributors reproduce d
 - **R5 — Packing** WHEN packing samples with `--no-restore`, Builds shall use that revision’s restored stage-2 Release outputs at a unique unpublished version in a temporary feed.
 - **R1 — Archives** IF a fresh archive’s nuspec selects missing, ambiguous or stale README content, THEN Builds shall fail the sample step.
 - **R5 — Extraction** WHEN reading “Use the package” or package `## Usage`, Builds shall extract every displayed sample using the amended AD-9 fence rules.
-- **R5 — Framework** WHEN creating a consumer, Builds shall target the repository SDK major unless the caller selects another framework.
+- **R5 — Framework** WHEN creating a README consumer, Builds shall use the .NET 11 SDK and target only `net11.0`. Reject any other `--tfm` before packing and check the isolated SDK before restore.
 - **R5 — Isolation** WHEN restoring each fresh consumer, Builds shall use an empty private package cache with inherited sources and fallback folders cleared.
 - **R5 — Mapping** WHEN generating `packageSourceMapping`, Builds shall map each verified local ID exclusively to `local-sample-feed`, including transitive dependencies.
 - **R5 — External packages** WHEN resolving external dependencies or targeting packs, Builds shall use one explicit upstream mapped only to `*`.
@@ -78,7 +78,8 @@ The Builds maintainer releases one tested tag that lets contributors reproduce d
 | R5 | Enabled, false, absent, malformed knob or failed unit tests | Exactly one enabled execution before the hook. False, absent or failed tests yield none. Reject malformed settings. A failed sample blocks the hook. | Execute stage fixtures and inspect hosted order |
 | R1, R5 | Fresh feed, project README or root fallback, packable project under `tests/`, `dotnet package add` and `dotnet add package` | Verify ID, version and selected source for every expected archive, allowing only UTF-8 BOM and CRLF normalization. Reject missing or stale archives. Earlier consecutive `csharp` blocks define types, last holds top-level statements. Require exactly one immediately following `text` result. | Archive and extraction fixtures |
 | R5 | Tool-only publisher, obsolete notice, missing required package sample | Tool-only and obsolete pages require no C# example. A missing required example fails. | Match Story 2.5 fixtures |
-| R5 | SDK 11, A → local B → external C, unused local D, default then `--tfm net10.0` with .NET 10 runtime installed and targeting pack absent | Clear sources and fallback folders. Exact A/B/D mappings, upstream wildcard only, private `NUGET_PACKAGES` equals `--packages` per consumer. Both net11.0 and net10.0 print expected lines. Restore metadata proves local A/B and upstream C plus missing targeting pack. | Inspect two-source NuGet.Config and real SDK runs |
+| R5 | SDK 11, A → local B → external C, unused local D. Use the default target, then explicit `--tfm net11.0` in an isolated SDK 11 installation with its runtime present and matching reference pack absent. | Both consumers target `net11.0` and print expected lines. Clear sources and fallback folders. Exact A/B/D mappings, upstream wildcard only, private `NUGET_PACKAGES` equals `--packages` per consumer. Metadata proves local A/B, upstream C and the missing .NET 11 reference pack. | Inspect NuGet.Config, assets and package metadata in real SDK runs |
+| R5 | Another target, non-11 repository SDK or consumer SDK rolling forward to another major | Reject the target or repository SDK before packing. Stop on a mismatched consumer SDK before restore. | Negative CLI and executor fixtures |
 | R5 | Remove A then B separately or leave only higher versions, with originals upstream and cached | All four runs fail before execution. Omitted local transitives cannot escape through the wildcard. A changed output line reports a diff. A stalled command terminates with failure. | Controlled feeds and timeout tests |
 | R3 | Frozen module history after v2.3.4 | Exact README scope selects 2.3.5. Plain docs, other scopes and prefix matches select nothing. A feature wins minor, a breaking product change wins major. Builds excludes all three non-release types. | Locked release analyzer tests without dispatch |
 | NFR-7 | Hosted qualification | Record checker elapsed time and run link. Story 3.11 owns the two-minute EventStore comparison after delivery. | Hosted job timings |
@@ -105,7 +106,7 @@ Before promotion, Docs records the candidate planning patterns, rule and checker
 ## References
 
 - parent — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md, Requirements, Boundaries and Notes
-- architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-2, AD-3, AD-5 through AD-9 (amended 2026-12-19), AD-11, AD-13, AD-15 through AD-18 and upstream amendments
+- architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-2, AD-3, AD-5 through AD-9 (amended 2026-12-24), AD-11, AD-13, AD-15 through AD-18 and upstream amendments
 - retrospective — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release-retrospective.md, findings 1 and 5–15
 - coverage — _bmad-output/initiative-docs/prd-docs-2026-11-09/prd-docs-2026-11-09.md, FR-41 through FR-46 and FR-64
 - standard — docs/documentation-standard.md, Author and review a page
@@ -114,6 +115,8 @@ Before promotion, Docs records the candidate planning patterns, rule and checker
 - selector — https://github.com/Hexalith/Hexalith.Builds/commit/aaf27a2c9e1a91a8ea215bafaf6db3891a464fd8, module scope and Builds exclusions
 
 ## Notes
+
+- **Framework alignment, 24 December 2026.** The .NET 11-only requirement replaces the earlier two-framework matrix. Builds v6.23.2 permits alternate targets. Require a release containing the restriction and hosted verification before adoption. Earlier results below describe their original revisions.
 
 - Medium risk because an incorrect result could release a broken package example or block unrelated builds.
 - **Prerequisites reviewed 2026-12-20.** All three are built and in review. Both jobs in [Docs run 50627514969](https://github.com/Hexalith/Hexalith.Docs/actions/runs/50627514969) passed at `436c1fa` with the pilot checker.
