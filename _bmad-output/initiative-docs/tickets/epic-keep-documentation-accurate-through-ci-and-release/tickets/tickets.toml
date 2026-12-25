@@ -134,10 +134,79 @@ references = [
 ]
 
 [[entry]]
+id = 10
+type = "story"
+title = "Qualify the released Builds guard for CiCd delivery"
+description = "The Builds maintainer identifies a released guard that enforces the planning ID ban and exact revision approvals. CiCd can verify that release before selecting it for managed delivery."
+verify = "Match the tag to the release and CI run, then compare accepted and rejected commits using the tagged guard, approval reader and restore path."
+covers = ["R2", "R11"]
+invariants = ["NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md",
+]
+after = [6]
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-11 and AD-12",
+    "qualification — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md, Revisions and decisions",
+]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Prove shared Sonar analysis in Builds"
+description = "With CiCd policy approval and organization access, the Builds maintainer qualifies one shared scan on Builds main. CiCd and Docs receive the released caller contract and a result tied to the built revision."
+verify = "Match one trusted main build to its project, analysis, gate and coverage. Exercise fork and missing access skips, a red gate, a scanner error and a timeout."
+covers = ["R8"]
+invariants = ["NFR-3", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md",
+]
+after = [6]
+unknown = "Have CiCd maintainers approved the Sonar amendments to AD-7, AD-12, AD-14 and AD-21 and has the organization maintainer authorized the Builds project and isolated access?"
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-17",
+    "scope — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md, Notes",
+    "qualification — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md, Verification & AC Proof",
+]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Verify reusable Sonar callers in Docs"
+description = "Docs reviewers can trace Sonar badges through the reusable Builds workflow to the intended project on main. The paired check flags unsupported claims before the CiCd rollout review."
+verify = "Replay a pinned caller with both supported metrics and compare it with a PR-only scan, unrelated release, wrong project, missing key and invalid metric. Check live results separately during delivery."
+covers = ["R6", "R7", "R8", "R9"]
+invariants = ["NFR-3", "NFR-5"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md",
+    "_bmad-output/initiative-docs/deferred-work.md",
+    "docs/documentation-standard.md",
+]
+after = [4, 9, 11]
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-6 and AD-17",
+    "verification limits — _bmad-output/initiative-docs/deferred-work.md, default-branch scan conditions",
+    "qualification — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md, Verification & AC Proof",
+    "catalog — docs/documentation-standard.md, D-BADGE",
+]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
 id = 7
 type = "story"
 title = "Deliver docs knobs, suppressions, commit-lint ban, and Sonar decision in CiCd"
-description = "CiCd delivers managed documentation checks, protected entry points and dev containers, the planning-ID ban and shared SonarQube Cloud analysis for .NET repositories. The Docs maintainer adopts the verified CiCd revision."
+description = "CiCd delivers managed checks, protected files, the planning ID ban and shared Sonar analysis using the qualified Builds guard and scanner. The Docs maintainer verifies the reusable caller with the paired check before adopting the validated CiCd revision."
 verify = "Compare a managed module’s local and hosted checks with the released Builds contract, test guard failures, verify quality gate and coverage on main, and match the Docs pin to the delivered CiCd policy."
 covers = ["R1", "R2", "R3", "R8", "R9", "R10", "R11", "R14"]
 invariants = ["NFR-3", "NFR-5", "NFR-7", "NFR-9"]
@@ -152,7 +221,7 @@ context = [
     "docs/module-registry.json",
     "docs/development.md",
 ]
-after = [6]
+after = [6, 10, 11, 12]
 hitl = true
 risk = "medium"
 refine = true

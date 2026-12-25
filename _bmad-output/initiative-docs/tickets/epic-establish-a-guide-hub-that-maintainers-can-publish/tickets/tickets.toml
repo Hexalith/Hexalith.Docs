@@ -49,3 +49,27 @@ hitl = false
 risk = "low"
 references = ["_bmad-output/initiative-docs/tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/epic-establish-a-guide-hub-that-maintainers-can-publish.md"]
 v6_key = "1-4-define-the-clean-environment"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Renew package inventories at the reviewed revisions"
+description = "Module owners review the proposed IDs at each pinned revision and the Docs maintainer records their decisions. The ledger and forecast show which repositories can claim a package exemption or proceed to release verification."
+verify = "Run the source audit and forecast with full history. Match each approval to the pinned source and exact set, including empty sets, then require a clean committed catalog for completion."
+covers = ["R2"]
+invariants = ["NFR-5"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/launch-ledger.md",
+    "docs/development.md",
+    "docs/module-registry.json",
+]
+after = [2]
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-1, AD-6 and AD-16",
+    "review — docs/development.md, Review inventory and forecast capacity",
+    "baseline — _bmad-output/initiative-docs/launch-ledger.md, Inventory reconciliation on 25 December 2026",
+]
+hitl = true
+risk = "medium"
+refine = true

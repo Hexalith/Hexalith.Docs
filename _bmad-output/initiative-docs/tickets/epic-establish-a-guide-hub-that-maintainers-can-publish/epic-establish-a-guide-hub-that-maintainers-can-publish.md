@@ -62,3 +62,7 @@ The security review and signed-out checks gate linking. This does not turn a rec
 - parent — _bmad-output/initiative-docs/initiative-docs.md
 - architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md
 - live launch evidence — _bmad-output/initiative-docs/launch-ledger.md
+
+## Notes
+
+- Decision: 2026-12-25 — Keep the original standard and inventory work (1.2) in review. [Renew package inventories (1.5)](tickets/story-renew-package-inventories-at-the-reviewed-revisions.md) follows it because [17 more ledger claims expired](../../launch-ledger.md#inventory-reconciliation-on-25-december-2026). Request the two pilot reviews first. A maintainer can record each decision independently. A later source or ID change reopens that row. Prior reviews remain evidence for their original inputs only.

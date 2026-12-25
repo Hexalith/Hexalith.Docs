@@ -139,6 +139,8 @@ Docs owns the shared guidance, catalog, migration evidence and launch decision r
 
 ## Notes
 
+- Decision: 2026-12-25 — The owner approved the four follow-up stories for inventory renewal (1.5), guard qualification (2.10), shared Sonar analysis (2.11) and reusable caller verification (2.12). Inventory confirmations, Sonar policy and access, and rollout authorization remain with the designated maintainers.
+- Decision: 2026-12-25 — [Inventory renewal](tickets/epic-establish-a-guide-hub-that-maintainers-can-publish/tickets/story-renew-package-inventories-at-the-reviewed-revisions.md) runs alongside [shared CI qualification](tickets/epic-keep-documentation-accurate-through-ci-and-release/epic-keep-documentation-accurate-through-ci-and-release.md#rollout-dependencies-on-25-december-2026). Each migration needs its own current approval. The full forecast needs all 21. Keep the 1 January review open to evidence and a no-go while the [forecast](launch-ledger.md#launch-checkpoints) is incomplete. Keep the six epics and ten launch conditions unchanged.
 - Move the launch date rather than waive a gate. The original timing plan and fallback remain in PRD §8.4.
 - Decision: 2026-12-04 — Keep the approved six epics and 36 story IDs, criteria and recorded states. The archived v6 backlog is the historical source for the ticket mapping. This Method migration did not accept any product work.
 - Decision: 2026-12-04 — Declare existing cross-epic dependencies in the initiative index and list workspace reliability before module migration. Only the Conversations migration needs the workspace pin repair. Other module migrations do not wait for that epic.
