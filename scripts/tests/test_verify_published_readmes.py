@@ -256,7 +256,7 @@ class PublishedReadmeTests(unittest.TestCase):
             self.assertEqual(report["openMigrations"], 2)
             with (
                 patch.object(verify, "ROOT", root),
-                patch.object(verify, "audit", return_value=([], report)),
+                patch.object(verify, "audit", return_value=([], report)) as audit_mock,
                 patch.object(verify, "repo_path", return_value=root),
                 patch.object(verify, "latest_stable", return_value=("2.0.0", "archive")) as latest,
                 patch.object(verify, "download", return_value=archive()),
@@ -271,6 +271,61 @@ class PublishedReadmeTests(unittest.TestCase):
                     receipt = json.loads(out.getvalue())["modules"][0]["candidateReceipt"]
                     self.assertEqual(receipt["sourceRevision"], sha)
                     self.assertEqual(receipt["packageIds"], ["Example"])
+                audit_mock.assert_called_with(
+                    {"modules": modules}, root, include_forecast=True, registry_path=registry,
+                )
+
+    def test_release_publishers_checks_preview_inputs_and_audit_problems_before_rows(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = "a" * 40
+            module = sample_module("Sample", ["Example"], sha)
+            registry = root / "docs/module-registry.json"
+            registry.parent.mkdir()
+            registry.write_text(json.dumps({"schemaVersion": 1, "modules": [module]}), encoding="utf-8")
+            with (
+                patch.object(verify, "ROOT", root),
+                patch.object(verify, "audit", return_value=(["missing Docs history", "ledger mismatch"], None)) as audit_mock,
+                patch.object(verify, "latest_stable") as latest,
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                self.assertEqual(verify.main(["--module", "Sample", "--json"]), 1)
+                error_msg = json.loads(out.getvalue())["error"]
+                self.assertIn("missing Docs history; ledger mismatch", error_msg)
+                latest.assert_not_called()
+                audit_mock.assert_called_once_with(
+                    {"schemaVersion": 1, "modules": [module]},
+                    root,
+                    include_forecast=True,
+                    registry_path=registry,
+                )
+
+            preview_report = {
+                "repositories": {
+                    "Hexalith.Docs": {"inventory": "pending", "sourceRevision": None},
+                    "Sample": {"inventory": "confirmed", "sourceRevision": sha},
+                },
+                "previewInputs": ["_bmad-output/initiative-docs/launch-ledger.md", ".github/workflows/documentation.yml"],
+            }
+            with (
+                patch.object(verify, "ROOT", root),
+                patch.object(verify, "audit", return_value=([], preview_report)) as audit_mock,
+                patch.object(verify, "latest_stable") as latest,
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                self.assertEqual(verify.main(["--json"]), 1)
+                error_msg = json.loads(out.getvalue())["error"]
+                self.assertIn("preview", error_msg)
+                self.assertIn("launch-ledger.md", error_msg)
+                self.assertNotIn("at None", error_msg)
+                self.assertNotIn("Use --module", error_msg)
+                latest.assert_not_called()
+                audit_mock.assert_called_once_with(
+                    {"schemaVersion": 1, "modules": [module]},
+                    root,
+                    include_forecast=True,
+                    registry_path=registry,
+                )
 
     def test_release_tag_and_git_revision_emit_evidence_and_receipt(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -299,6 +299,9 @@ def release_publishers(registry, registry_path, module_name):
     problems, report = audit(registry, ROOT, include_forecast=True, registry_path=registry_path)
     if problems:
         raise VerificationError("; ".join(problems))
+    if report["previewInputs"]:
+        raise VerificationError("release verification requires committed inputs, preview: "
+                                + ", ".join(report["previewInputs"]))
     revisions = {}
     for name, row in report["repositories"].items():
         if module_name is not None and name != module_name:
@@ -310,9 +313,6 @@ def release_publishers(registry, registry_path, module_name):
             raise VerificationError(reason)
         revisions[name] = row["sourceRevision"]
     publishers = select_publishers(registry, module_name)
-    if report["previewInputs"]:
-        raise VerificationError("release verification requires committed inputs, preview: "
-                                + ", ".join(report["previewInputs"]))
     return publishers, revisions
 
 

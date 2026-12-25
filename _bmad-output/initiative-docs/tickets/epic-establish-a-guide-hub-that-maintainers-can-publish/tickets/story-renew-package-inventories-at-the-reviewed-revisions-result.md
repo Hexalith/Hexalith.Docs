@@ -83,3 +83,17 @@ Independent medium review covered the change and its callers in two passes. Both
 The follow-up review confirmed both fixes. A separate two-pass review of the registry and ledger found no issues. Reviewers checked every approved SHA and linked ID range. No findings were rejected.
 
 **Ruling** — Keep alternate registries available for comparison and withhold receipts. Only a committed forecast can establish the reviewed source. A reviewer using an alternate registry must repeat the release check on the canonical inputs.
+
+## Code Review
+
+### 2026-12-25
+
+**Code review complete.** 0 `decision-needed`, 3 `patch`, 0 `defer`, 0 rejected.
+
+- [x] [Review][Patch] Check `previewInputs` before per-repository inventory status in `release_publishers` [scripts/verify_published_readmes.py:303-315]
+- [x] [Review][Patch] Decouple `test_module_cli_defaults_to_shared_checkout_and_honors_override` from live `Hexalith.Commons` approval [scripts/tests/test_verify_readme_samples.py:753-766]
+- [x] [Review][Patch] Pin `release_publishers` `audit` call arguments and non-empty `problems` failure path in unit tests [scripts/tests/test_verify_published_readmes.py:86-96,239-273]
+
+#### Rejected
+
+None.

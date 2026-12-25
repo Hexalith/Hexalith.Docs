@@ -756,9 +756,38 @@ dotnet add package Pkg.Orphan
             (root / "README.md").write_text(
                 "### Use the package\n~~~csharp\nPrint();\n~~~\n~~~text\nok\n~~~", encoding="utf-8"
             )
+            registry = root / "module-registry.json"
+            registry.write_text(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "modules": [
+                            {
+                                "name": "Hexalith.Commons",
+                                "packages": {
+                                    "ids": ["Hexalith.Commons"],
+                                    "count": 1,
+                                    "primary": "Hexalith.Commons",
+                                    "inventorySource": "src/libraries",
+                                    "projectReadmes": [],
+                                    "ownerConfirmation": {
+                                        "status": "confirmed",
+                                        "sourceRevision": "a" * 40,
+                                        "ids": ["Hexalith.Commons"],
+                                    },
+                                },
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
             for extra in ([], ["--repo", str(root)]):
                 with patch.object(samples, "repo_path", return_value=root) as resolve, contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(samples.main(["--module", "Hexalith.Commons", "--extract-only", *extra]), 0)
+                    self.assertEqual(
+                        samples.main(["--module", "Hexalith.Commons", "--registry", str(registry), "--extract-only", *extra]),
+                        0,
+                    )
                     if extra:
                         resolve.assert_not_called()
                     else:
