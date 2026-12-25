@@ -83,6 +83,18 @@ def sample_module(name, ids, revision, project_readmes=None, status="confirmed",
 
 
 class PublishedReadmeTests(unittest.TestCase):
+    def committed_registry(self, root, module):
+        """Supply a committed single-publisher forecast for archive and tag checks."""
+        registry = root / "docs/module-registry.json"
+        registry.parent.mkdir(exist_ok=True)
+        registry.write_text(json.dumps({"schemaVersion": 1, "modules": [module]}), encoding="utf-8")
+        revision = module["packages"]["ownerConfirmation"]["sourceRevision"]
+        row = {"inventory": "confirmed", "sourceRevision": revision}
+        report = {"repositories": {module["name"]: row}, "previewInputs": []}
+        self.enterContext(patch.object(verify, "ROOT", root))
+        self.enterContext(patch.object(verify, "audit", return_value=([], report)))
+        return registry, report
+
     def test_paginated_registration_ignores_unlisted_and_prerelease(self):
         page = {"@id": "https://api.nuget.org/example/page.json"}
         index = {"items": [{"items": [leaf("2.0.0")]}, page]}
@@ -126,8 +138,7 @@ class PublishedReadmeTests(unittest.TestCase):
             root = Path(temp)
             sha = init_sample_git_repo(root, {"README.md": b"current"})
             module = sample_module("Sample", ["One", "Two"], sha)
-            registry = root / "registry.json"
-            registry.write_text(json.dumps({"modules": [module]}), encoding="utf-8")
+            registry, _ = self.committed_registry(root, module)
             versions = {"One": "1.0.0", "Two": "2.0.0"}
             args = ["--module", "Sample", "--registry", str(registry), "--json"]
             for extra, code in (([], 0), (["--version", "1.0.0"], 1)):
@@ -185,37 +196,81 @@ class PublishedReadmeTests(unittest.TestCase):
                 verify.download(url, verify.MIB)
             self.assertEqual(str(caught.exception), "NuGet returned HTTP 404")
 
-    def test_select_publishers_covers_all_16_confirmed_publishers_and_103_ids(self):
+    def test_select_publishers_covers_every_proposed_set_after_confirmation(self):
         registry = json.loads((verify.ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))
+        # Exercise all inventory shapes without assuming any live owner decisions.
+        for row in registry["modules"]:
+            packages = row["packages"]
+            packages["ownerConfirmation"] = {
+                "status": "confirmed", "sourceRevision": "a" * 40, "ids": packages["ids"].copy(),
+            }
         publishers = verify.select_publishers(registry)
-        self.assertEqual(len(publishers), 16)
-        self.assertEqual(sum(len(row["packages"]["ids"]) for row in publishers), 103)
-        self.assertEqual(sum(len(row["packages"]["projectReadmes"]) for row in publishers), 19)
-        non_publishers = {row["name"] for row in registry["modules"] if not row["packages"]["ids"]}
-        self.assertEqual(len(non_publishers), 5)
-        self.assertTrue(non_publishers.isdisjoint({row["name"] for row in publishers}))
+        self.assertEqual(publishers, [row for row in registry["modules"] if row["packages"]["count"]])
+        for row in publishers:
+            with self.subTest(module=row["name"]):
+                paths = verify.approved_readme_paths(row)
+                self.assertEqual(len(paths), row["packages"]["count"])
+                self.assertCountEqual([path for path in paths.values() if path != "README.md"],
+                                      row["packages"]["projectReadmes"])
 
-        # Single confirmed publisher succeeds.
-        single = verify.select_publishers(registry, "Hexalith.Commons")
-        self.assertEqual([row["name"] for row in single], ["Hexalith.Commons"])
-
-        # Unknown module or confirmed non-publisher fails with VerificationError.
+    def test_selection_rejects_missing_proposed_and_replaced_evidence(self):
+        publisher = sample_module("Sample", ["Example"], "a" * 40)
+        empty = sample_module("Empty", [], "a" * 40)
+        registry = {"modules": [publisher, empty]}
+        self.assertEqual(verify.select_publishers(registry, "Sample"), [publisher])
         with self.assertRaisesRegex(verify.VerificationError, "unknown module"):
-            verify.select_publishers(registry, "Hexalith.DoesNotExist")
+            verify.select_publishers(registry, "Missing")
         with self.assertRaisesRegex(verify.VerificationError, "non-publisher"):
-            verify.select_publishers(registry, "Hexalith.Docs")
+            verify.select_publishers(registry, "Empty")
+        for row in (empty, publisher):
+            evidence = row["packages"].pop("ownerConfirmation")
+            for name in (None, row["name"]):
+                with self.subTest(module=name), self.assertRaisesRegex(verify.VerificationError, "pending"):
+                    verify.select_publishers(registry, name)
+            row["packages"]["ownerConfirmation"] = evidence
+        evidence = publisher["packages"]["ownerConfirmation"]
+        for change, message in [({"status": "proposed"}, "pending"), ({"ids": []}, "do not match"),
+                                ({"ids": ["Other"]}, "do not match")]:
+            publisher["packages"]["ownerConfirmation"] = evidence | change
+            for name in (None, "Sample"):
+                with self.subTest(module=name, change=change), self.assertRaisesRegex(verify.VerificationError, message):
+                    verify.select_publishers(registry, name)
 
-        # Pending inventory or mismatched confirmed IDs fails for both single and full runs.
-        pending = json.loads(json.dumps(registry))
-        pending["modules"][0]["packages"]["ownerConfirmation"]["status"] = "proposed"
-        with self.assertRaisesRegex(verify.VerificationError, "pending owner confirmation"):
-            verify.select_publishers(pending)
-
-        mismatched = json.loads(json.dumps(registry))
-        commons = next(row for row in mismatched["modules"] if row["name"] == "Hexalith.Commons")
-        commons["packages"]["ownerConfirmation"]["ids"].pop()
-        with self.assertRaisesRegex(verify.VerificationError, "do not match"):
-            verify.select_publishers(mismatched, "Hexalith.Commons")
+    def test_one_renewed_pilot_does_not_authorize_the_other_or_the_full_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = init_sample_git_repo(root, {"README.md": b"text\n"})
+            current = sample_module("First", ["Example"], sha)
+            stale = sample_module("Second", ["Other"], sha)
+            modules = [current, stale]
+            registry = root / "docs/module-registry.json"
+            registry.parent.mkdir()
+            registry.write_text(json.dumps({"modules": modules}), encoding="utf-8")
+            report = inventory.forecast(modules, {"First": sha, "Second": "b" * 40}, {
+                "First": ["Pending", "Pending", "Unverified", "Confirmed (1)", "0 of 1 verified"],
+                "Second": ["Pending", "Pending", "Unverified", "Pending (1 proposed)", "0 of 1 verified"],
+            })
+            report["previewInputs"] = []
+            self.assertEqual(report["pendingInventories"], 1)
+            self.assertEqual(report["knownIdsAwaitingVerification"], 2)
+            self.assertEqual(report["openMigrations"], 2)
+            with (
+                patch.object(verify, "ROOT", root),
+                patch.object(verify, "audit", return_value=([], report)),
+                patch.object(verify, "repo_path", return_value=root),
+                patch.object(verify, "latest_stable", return_value=("2.0.0", "archive")) as latest,
+                patch.object(verify, "download", return_value=archive()),
+            ):
+                for args in ([], ["--module", "Second"], ["--module", "Second", "--revision", sha]):
+                    with self.subTest(args=args), contextlib.redirect_stdout(io.StringIO()) as out:
+                        self.assertEqual(verify.main([*args, "--json"]), 1)
+                        self.assertIn("Second", json.loads(out.getvalue())["error"])
+                        latest.assert_not_called()
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(verify.main(["--module", "First", "--json"]), 0)
+                    receipt = json.loads(out.getvalue())["modules"][0]["candidateReceipt"]
+                    self.assertEqual(receipt["sourceRevision"], sha)
+                    self.assertEqual(receipt["packageIds"], ["Example"])
 
     def test_release_tag_and_git_revision_emit_evidence_and_receipt(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -239,8 +294,7 @@ class PublishedReadmeTests(unittest.TestCase):
                 sha,
                 project_readmes=["src/Example.Sub/README.md"],
             )
-            reg_path = tmp / "registry.json"
-            reg_path.write_text(json.dumps({"schemaVersion": 1, "modules": [mod]}), encoding="utf-8")
+            reg_path, _ = self.committed_registry(tmp, mod)
 
             archives = {
                 "https://api.nuget.org/example.core/2.0.0.nupkg": archive(
@@ -304,6 +358,33 @@ class PublishedReadmeTests(unittest.TestCase):
             )
             self.assertEqual(work["idsAwaitingVerification"], 0)
 
+    def test_matching_archive_cannot_attest_to_another_commit_or_a_preview(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            sha = init_sample_git_repo(root, {"README.md": b"text\n"})
+            git_run(root, "commit", "-q", "--allow-empty", "-C", "HEAD")
+            git_run(root, "tag", "v2.0.0")
+            module = sample_module("Sample", ["Example"], sha)
+            registry, report = self.committed_registry(root, module)
+            alternate = root / "copy.json"
+            alternate.write_bytes(registry.read_bytes())
+            with (
+                patch.object(verify, "latest_stable", return_value=("2.0.0", "archive")) as latest,
+                patch.object(verify, "download", return_value=archive()),
+            ):
+                args = ["--module", "Sample", "--repo-root", str(root), "--json"]
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(verify.main(args + ["--revision", "v2.0.0"]), 1)
+                    self.assertIn(sha, json.loads(out.getvalue())["error"])
+                    latest.assert_not_called()
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(verify.main(args + ["--registry", str(alternate)]), 0)
+                    self.assertIsNone(json.loads(out.getvalue())["modules"][0]["candidateReceipt"])
+                report["previewInputs"] = ["docs/module-registry.json"]
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(verify.main(args), 1)
+                    self.assertIn("preview", json.loads(out.getvalue())["error"])
+
     def test_failures_mark_id_fail_exit_1_and_withhold_receipt(self):
         with tempfile.TemporaryDirectory() as temp:
             tmp = Path(temp)
@@ -311,8 +392,7 @@ class PublishedReadmeTests(unittest.TestCase):
             repo.mkdir()
             sha = init_sample_git_repo(repo, {"README.md": b"expected\n"})
             mod = sample_module("Sample", ["Example"], sha)
-            reg_path = tmp / "registry.json"
-            reg_path.write_text(json.dumps({"schemaVersion": 1, "modules": [mod]}), encoding="utf-8")
+            reg_path, _ = self.committed_registry(tmp, mod)
 
             cases = [
                 ("http-404", lambda _pid: (_ for _ in ()).throw(verify.VerificationError("NuGet returned HTTP 404")), None, "2.0.0"),

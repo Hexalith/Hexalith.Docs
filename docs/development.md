@@ -76,11 +76,11 @@ List each package project's own nonempty `README.md` in `projectReadmes`. The fi
 
 ## Review inventory and forecast capacity
 
-Run the workload forecast before scheduling reviews. Use `--check-catalog` on the maintainer's committed candidate. It fails while any description, category or inventory awaits confirmation.
+Use a full-history checkout for owner review. Run the first command on each candidate, including after a pin or workflow change. Run the second on the maintainer's final commit. It fails while any description, category or inventory awaits confirmation.
 
 ```sh
-python3 scripts/validate_registry.py --forecast
-python3 scripts/validate_registry.py --check-sources --check-catalog
+python3 scripts/validate_registry.py --check-sources --forecast
+python3 scripts/validate_registry.py --check-sources --check-catalog --forecast
 ```
 
 You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/markdown_utils.py`, `scripts/check_output.py`, `scripts/calibrate_planning.py`, `scripts/live_link_check.py` and `scripts/verify_agent_rules.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
@@ -88,6 +88,8 @@ You can preview local edits or use `--registry <path>` to try another registry. 
 Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
 
 The JSON forecast lists open migrations, publishing repositories and package IDs awaiting verification. Proposed IDs count toward the workload. A pending empty inventory has an unknown count (`null`). The totals remain provisional while `inventoryComplete` is false. Use measured review, release and verification rates and the owners' available days to project finish dates.
+
+Review each repository independently with its owner. Compare its forecast `sourceRevision` and every registry `packages.ids` entry with the pinned source. Ask the owner to approve that exact set, including an explicit `[]` for a repository without packages. Coordinate the ledger row with the migration owner.
 
 Only a maintainer records an owner's approval. In `packages.ownerConfirmation`, record `status` as `confirmed`, `sourceRevision` as the full approved commit SHA and `ids` as a separate copy of the exact approved package set. Missing confirmation, a changed set or a changed source requires fresh review. An exposure review supplies no package approval.
 
@@ -131,7 +133,7 @@ The verifier runs `dotnet pack --no-restore` in Release configuration at a uniqu
 
 Each consumer starts with an empty private `NUGET_PACKAGES` cache. Restore clears inherited sources and fallback folders. It uses only `local-sample-feed` for every verified package ID, including transitive dependencies, and NuGet.org for external dependencies and framework targeting packs. Set `--upstream <url-or-directory>` to replace NuGet.org. Consumer restore can contact that source even with `--local-feed`. Missing or substituted local versions fail verification before the sample runs.
 
-Once the maintainer starts a release, compare the listed stable NuGet package archives against the mapped READMEs at each confirmed Git revision across all confirmed publishers:
+Once the maintainer starts a release, use `--module` to check a publisher whose [forecast](#review-inventory-and-forecast-capacity) shows `inventory` as `confirmed`. Other rows can remain pending. The all-repository check requires every inventory to be current.
 
 ```sh
 python3 scripts/verify_published_readmes.py
@@ -139,7 +141,11 @@ python3 scripts/verify_published_readmes.py --module Hexalith.Commons --revision
 python3 scripts/verify_published_readmes.py --module Hexalith.Commons --local-feed <feed-dir>
 ```
 
-By default, `scripts/verify_published_readmes.py` reads each publisher's mapped READMEs offline from its confirmed Git revision (`ownerConfirmation.sourceRevision`), or from `--revision <tag-or-sha>` when checking a release tag. Use `--local-feed <dir>` to verify `.nupkg` archives offline without calling `api.nuget.org`, and pass `--working-tree` only for local previews (mutable working-tree and local-feed checks withhold candidate receipts). The script surfaces route notes for `Hexalith.Builds` (include migrated READMEs in the next qualifying release and verify its HTTPS publication receipt separately) and `Hexalith.McpCli` (hold documentation-triggered republishes until the paired publisher ownership is reconciled). After a passing NuGet check, inspect the rendered GitHub and NuGet.org package pages and links for every package ID before recording credit.
+For release verification, the script checks the committed forecast before contacting NuGet and reads the mapped READMEs at the confirmed source. A release tag or SHA passed with `--revision` must resolve to that same commit. A historical `ownerConfirmation` alone cannot authorize a receipt.
+
+Previews skip the forecast check and produce no candidate receipts. Use `--local-feed <dir>` to compare archives offline. Previews with `--working-tree` or an alternate registry still contact NuGet unless you also specify a local feed.
+
+Before entering credit, rerun the source forecast with no preview inputs. Match the receipt's module and full SHA to the confirmed row and every package ID to that commit's registry. Inspect each rendered GitHub and NuGet.org page and its links. For Builds, include migrated READMEs in the next qualifying release and check its HTTPS receipt separately. Hold documentation-triggered McpCli republishes until the owners reconcile the paired publisher workflow.
 
 For the documentation checks, initialize Builds and the target repository, then run from the Docs root:
 

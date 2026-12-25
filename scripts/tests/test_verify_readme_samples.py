@@ -810,7 +810,8 @@ Run it.
 
     def test_all_publisher_shapes_match_working_and_pinned_project_inventory(self):
         registry = json.loads((samples.ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))
-        publishers = samples.select_publishers(registry)
+        publishers = [row for row in registry["modules"] if row["packages"]["ids"]]
+        self.assertTrue(publishers)
         count = 0
         for row in publishers:
             with self.subTest(module=row["name"]), tempfile.TemporaryDirectory() as temp:
@@ -840,21 +841,21 @@ Run it.
                                    if path in paths or path.split("/")[0] in paths)
 
                 with patch("registry_sources.git", side_effect=git):
-                    for revision in (None, row["packages"]["ownerConfirmation"]["sourceRevision"]):
+                    for revision in (None, "a" * 40):
                         actual = samples.discover_packable_projects(root, module_row=row, revision=revision)
                         self.assertEqual(actual, projects)
                 count += len(actual)
                 (root / next(iter(projects.values()))).unlink()
                 with self.assertRaises(samples.SampleError):
                     samples.discover_packable_projects(root, module_row=row)
-        self.assertEqual((len(publishers), count), (16, 103))
+        self.assertEqual(count, sum(row["packages"]["count"] for row in registry["modules"]))
 
     def test_tool_publishers_require_install_command_output_and_both_archives_without_dotnet(self):
         registry = json.loads((samples.ROOT / "docs/module-registry.json").read_text(encoding="utf-8"))
         for module, tool in (("Hexalith.Builds", "hexalith-module"), ("Hexalith.McpCli", "hexalith")):
             with self.subTest(module=module), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                row, = samples.select_publishers(registry, module)
+                row = next(entry for entry in registry["modules"] if entry["name"] == module)
                 install = "dotnet tool install --global " + row["packages"]["primary"]
                 first = tool + " --version"
                 output = "~~~text\n1.2.3\n~~~"

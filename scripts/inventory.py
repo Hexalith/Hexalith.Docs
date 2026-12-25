@@ -3,7 +3,8 @@ import re
 from datetime import date
 
 from registry_sources import DOCS
-from verify_published_readmes import STABLE
+
+STABLE = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?")
 
 
 def valid_ids(ids):

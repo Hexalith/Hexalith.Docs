@@ -14,12 +14,12 @@ from urllib import error, parse, request
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
-from registry_sources import GitTree, git, git_bytes, repo_path
+from inventory import STABLE
+from registry_sources import REGISTRY, GitTree, git, git_bytes, repo_path
+from validate_registry import ROOT, audit
 
-ROOT = Path(__file__).resolve().parents[1]
 NUGET = "https://api.nuget.org/v3/registration5-gz-semver2"
 NUGET_PAGE = "https://www.nuget.org/packages"
-STABLE = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}(?:\+[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?")
 LOCAL_VERSION = re.compile(
     r"[0-9]+(?:\.[0-9]+){1,3}"
     r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
@@ -261,7 +261,7 @@ def approved_files(module, root):
 
 
 def select_publishers(registry, module_name=None):
-    """Select confirmed publisher rows from the registry, rejecting pending or invalid targets."""
+    """Validate recorded package sets. Release checks also need the current forecast."""
     modules = registry.get("modules")
     if not isinstance(modules, list) or not modules:
         raise VerificationError("registry contains no modules")
@@ -292,6 +292,28 @@ def select_publishers(registry, module_name=None):
     if not publishers:
         raise VerificationError("registry contains no confirmed publishers")
     return publishers
+
+
+def release_publishers(registry, registry_path, module_name):
+    """Select publishers from the committed forecast before contacting NuGet."""
+    problems, report = audit(registry, ROOT, include_forecast=True, registry_path=registry_path)
+    if problems:
+        raise VerificationError("; ".join(problems))
+    revisions = {}
+    for name, row in report["repositories"].items():
+        if module_name is not None and name != module_name:
+            continue
+        if row["inventory"] != "confirmed":
+            reason = f"{name}: package inventory is pending owner confirmation at {row['sourceRevision']}"
+            if module_name is None:
+                reason += ". Use --module to verify a confirmed publisher independently."
+            raise VerificationError(reason)
+        revisions[name] = row["sourceRevision"]
+    publishers = select_publishers(registry, module_name)
+    if report["previewInputs"]:
+        raise VerificationError("release verification requires committed inputs, preview: "
+                                + ", ".join(report["previewInputs"]))
+    return publishers, revisions
 
 
 def resolve_git_revision(repo, ref):
@@ -422,6 +444,7 @@ def evaluate_module(
     local_feed=None,
     feed_index=None,
     require_confirmed=True,
+    receipt_revision=None,
 ):
     """Verify all registered packages for one module and return structured evidence."""
     module_name = module["name"]
@@ -446,6 +469,11 @@ def evaluate_module(
         if target_ref is None:
             raise VerificationError(f"{module_name}: no Git revision available; pass --revision or --working-tree")
         resolved_revision = resolve_git_revision(root, target_ref)
+        if receipt_revision is not None and resolved_revision != receipt_revision:
+            raise VerificationError(
+                f"{module_name}: release revision {resolved_revision} differs from "
+                f"the confirmed forecast revision {receipt_revision}"
+            )
         git_blobs = read_git_sources(root, resolved_revision, rel_paths)
 
     if feed_index is None and local_feed is not None:
@@ -513,14 +541,11 @@ def evaluate_module(
             }
         )
 
-    receipt = build_candidate_receipt(
-        module_name,
-        rel_paths,
-        records,
-        resolved_revision,
-        feed_mode,
-        source_mode,
-    )
+    receipt = None
+    if receipt_revision is not None and receipt_revision == confirmed_revision:
+        receipt = build_candidate_receipt(
+            module_name, rel_paths, records, resolved_revision, feed_mode, source_mode,
+        )
     return {
         "module": module_name,
         "sourceMode": source_mode,
@@ -617,8 +642,8 @@ def main(argv=None):
     parser.add_argument(
         "--registry",
         type=Path,
-        default=ROOT / "docs/module-registry.json",
-        help="path to docs/module-registry.json",
+        default=ROOT / REGISTRY,
+        help="path to docs/module-registry.json (alternate registries withhold receipts)",
     )
     parser.add_argument(
         "--repo-root",
@@ -650,7 +675,11 @@ def main(argv=None):
         return 1
 
     try:
-        publishers = select_publishers(registry, args.module)
+        if not args.working_tree and args.local_feed is None and args.registry.absolute() == ROOT / REGISTRY:
+            publishers, revisions = release_publishers(registry, args.registry, args.module)
+        else:
+            publishers = select_publishers(registry, args.module)
+            revisions = {}
         shared_feed_index = scan_local_feed(args.local_feed) if args.local_feed is not None else None
         results = []
         for row in publishers:
@@ -664,6 +693,7 @@ def main(argv=None):
                 local_feed=args.local_feed,
                 feed_index=shared_feed_index,
                 require_confirmed=True,
+                receipt_revision=revisions.get(row["name"]),
             )
             results.append(result)
     except VerificationError as exc:
