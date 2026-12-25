@@ -154,6 +154,7 @@ references = [
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "evidence — _bmad-output/initiative-docs/launch-ledger.md",
 ]
+notes = ["Builds v6.23.3 resolves to d9c91e14376677edf7483a9b085b383963930d4f. Docs PR #6 passed both checks on the candidate tree in run 51710227013. Confirm managed inputs with Builds and retain pilot hooks until delivery reaches each pilot."]
 
 [[entry]]
 id = 8

@@ -148,4 +148,4 @@ python3 references/Hexalith.Builds/Github/lib/docs_check.py --root . --mode warn
 python3 references/Hexalith.Builds/Github/lib/docs_check.py --root references/Hexalith.Commons --mode warn
 ```
 
-The pilot checker becomes available to other checkouts after the corresponding Builds revision is delivered. If the validator reports a missing module or path, compare the registry entry with the direct repository's gitlink and source tree. Correct the inventory or the guide in its owning repository.
+To reproduce the hosted Docs check, use the same Docs commit and check that the Builds gitlink matches the checkout revision in `.github/workflows/documentation.yml`. The checker reads the mode, page profile and suppressions from the committed `.github/hexalith-docs.json`. If the validator reports a missing module or path, compare the registry entry with the direct repository's gitlink and source tree. Correct the inventory or the guide in its owning repository.

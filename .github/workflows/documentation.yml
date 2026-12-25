@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Hexalith/Hexalith.Builds
-          ref: acefd8f54695ad722e0a339881a90906c9dc173d # v6.18.1
+          ref: d9c91e14376677edf7483a9b085b383963930d4f # v6.23.3
           path: builds
           persist-credentials: false
           submodules: false
