@@ -22,13 +22,16 @@ from validate_registry import ROOT, navigation, relative_file
 
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 MARKDOWN_LINK_RE = re.compile(r"(?<![\\])(!?)\[([^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*)\]\(([^)\n]+)\)")
-NESTED_IMAGE_RE = re.compile(r"(?<![\\])!\[[^\[\]\n]*\]\(([^)\n]+)\)")
+MARKDOWN_LINK_PREFIX_RE = re.compile(r"(?<![\\])(!?)\[([^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*)\]\(")
+NESTED_IMAGE_PREFIX_RE = re.compile(r"(?<![\\])!\[[^\[\]\n]*\]\(")
 REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?")
 AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
 ENTITY_RE = re.compile(r"&(?:#[xX][0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]+);")
 HTML_ATTRIBUTES = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
 HTML_TAG_RE = re.compile(rf"<(a|img)\b({HTML_ATTRIBUTES})>", re.I)
 HTML_ATTRIBUTE_RE = re.compile(r"""\s+([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+ANY_HTML_TAG_RE = re.compile(r"<[A-Za-z][^>]*>")
+BARE_URL_RE = re.compile(r"(?<![A-Za-z0-9_])https?://[^\s<>\"'|]+")
 WORKFLOW_BADGE_RE = re.compile(
     r"https://github\.com/([\w.-]+/[\w.-]+)/actions/workflows/([^/\s?#()<>]+)/badge\.svg(?:\?[^\s)\]>\"']*)?",
     re.IGNORECASE,
@@ -218,6 +221,79 @@ def clean_link_destination(raw: str) -> str:
     return decode_entities(parts[0]) if parts else ""
 
 
+def _scan_link_destination(text: str, open_paren: int) -> tuple[str, int] | None:
+    """Scan a Markdown inline link (...) starting at open_paren, returning (raw_inside, end_index)."""
+    length = len(text)
+    i = open_paren + 1
+    while i < length and text[i] in " \t":
+        i += 1
+    if i >= length:
+        return None
+
+    depth = 1
+    in_title = False
+    if text[i] == "<":
+        i += 1
+        while i < length:
+            ch = text[i]
+            if ch == "\\" and i + 1 < length:
+                i += 2
+                continue
+            if ch == ">":
+                i += 1
+                in_title = True
+                break
+            if ch in "<\n":
+                return None
+            i += 1
+        else:
+            return None
+
+    quote: str | None = None
+    while i < length:
+        ch = text[i]
+        if ch == "\\" and i + 1 < length:
+            i += 2
+            continue
+        if quote is not None:
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if in_title and ch in ('"', "'"):
+            quote = ch
+            i += 1
+            continue
+        if not in_title and ch in " \t":
+            in_title = True
+            i += 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return text[open_paren + 1 : i], i + 1
+        i += 1
+    return None
+
+
+def _clean_bare_url(raw: str) -> str:
+    url = raw
+    while url:
+        if url[-1] in ".,;:!?*_~":
+            url = url[:-1]
+            continue
+        if url[-1] == ")" and url.count(")") > url.count("("):
+            url = url[:-1]
+            continue
+        if url[-1] == "]" and url.count("]") > url.count("["):
+            url = url[:-1]
+            continue
+        break
+    return url
+
+
 def extract_links(markdown: str):
     """Yield (line_no, raw_url, is_image) from visible Markdown outside code blocks."""
     for lineno, line in enumerate(visible_lines(markdown), 1):
@@ -230,26 +306,53 @@ def extract_links(markdown: str):
             if dest:
                 yield lineno, dest, False
             continue
-        link_spans: list[tuple[int, int]] = []
-        for match in MARKDOWN_LINK_RE.finditer(cleaned):
-            link_spans.append((match.start(), match.end()))
+        covered_spans: list[tuple[int, int]] = []
+        pos = 0
+        for match in MARKDOWN_LINK_PREFIX_RE.finditer(cleaned):
+            if match.start() < pos:
+                continue
+            scanned = _scan_link_destination(cleaned, match.end() - 1)
+            if scanned is None:
+                continue
+            raw_dest, end_index = scanned
+            pos = end_index
+            covered_spans.append((match.start(), end_index))
             is_image = bool(match.group(1))
             if not is_image:
-                for nested in NESTED_IMAGE_RE.finditer(match.group(2)):
-                    nested_dest = clean_link_destination(nested.group(1))
+                nested_pos = 0
+                label = match.group(2)
+                for nested in NESTED_IMAGE_PREFIX_RE.finditer(label):
+                    if nested.start() < nested_pos:
+                        continue
+                    nested_scanned = _scan_link_destination(label, nested.end() - 1)
+                    if nested_scanned is None:
+                        continue
+                    nested_raw, nested_end = nested_scanned
+                    nested_pos = nested_end
+                    nested_dest = clean_link_destination(nested_raw)
                     if nested_dest:
                         yield lineno, nested_dest, True
-            dest = clean_link_destination(match.group(3))
+            dest = clean_link_destination(raw_dest)
             if dest:
                 yield lineno, dest, is_image
         for match in AUTOLINK_RE.finditer(cleaned):
-            if any(match.start() < end and match.end() > start for start, end in link_spans):
+            if any(match.start() < end and match.end() > start for start, end in covered_spans):
                 continue
+            covered_spans.append((match.start(), match.end()))
             yield lineno, decode_entities(match.group(1)), False
-        for _, name, attrs in html_tags(cleaned):
+        for tag, name, attrs in html_tags(cleaned):
+            covered_spans.append((tag.start(), tag.end()))
             target = attrs.get("src" if name == "img" else "href")
             if target:
                 yield lineno, target, name == "img"
+        html_tag_spans = [(m.start(), m.end()) for m in ANY_HTML_TAG_RE.finditer(cleaned)]
+        skip_spans = covered_spans + html_tag_spans
+        for match in BARE_URL_RE.finditer(cleaned):
+            if any(match.start() < end and match.end() > start for start, end in skip_spans):
+                continue
+            bare = _clean_bare_url(match.group(0))
+            if bare and urlsplit(bare).netloc:
+                yield lineno, decode_entities(bare), False
 
 
 def slugify_heading(text: str) -> str:

@@ -393,6 +393,69 @@ class DocsPairedCheckTests(unittest.TestCase):
             ],
         )
 
+    def test_extract_links_handles_parentheses_and_bare_urls(self):
+        md = (
+            "[Actor](https://en.wikipedia.org/wiki/Actor_model_(computer_science)) "
+            "and [Angle](<docs/guide_(1).md>) "
+            "and [Titled](https://docs.dapr.io/ \"Dapr (docs)\")\n"
+            "[![Badge](https://img.shields.io/badge/a_(b)-blue.svg)](https://example.org/path_(1))\n"
+            "See https://docs.dapr.io/concepts/, (https://en.wikipedia.org/wiki/Actor_model_(computer_science)).\n"
+            "Ignore `https://ignored.example/code` and <svg xmlns=\"http://www.w3.org/2000/svg\"></svg>.\n"
+        )
+        links = list(extract_links(md))
+        self.assertEqual(
+            links,
+            [
+                (1, "https://en.wikipedia.org/wiki/Actor_model_(computer_science)", False),
+                (1, "docs/guide_(1).md", False),
+                (1, "https://docs.dapr.io/", False),
+                (2, "https://img.shields.io/badge/a_(b)-blue.svg", True),
+                (2, "https://example.org/path_(1)", False),
+                (3, "https://docs.dapr.io/concepts/", False),
+                (3, "https://en.wikipedia.org/wiki/Actor_model_(computer_science)", False),
+            ],
+        )
+
+    def test_fully_qualified_main_refs_and_bare_cross_repo_links(self):
+        repo_a = "Hexalith.Alpha"
+        repo_b = "Hexalith.Beta"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo_a), make_row(repo_b)]}
+        tree_b = make_tree({
+            "README.md": "# Hexalith.Beta\n\nSample module description.\n\n## Quickstart\n\n### Start here\n",
+            "docs/guide_(1).md": "# Guide\n",
+        })
+        tree_a = make_tree({
+            "README.md": (
+                "# Hexalith.Alpha\n\n"
+                "Sample module description.\n\n"
+                "## Quickstart\n\n"
+                "### Start here\n\n"
+                f"[Blob](https://github.com/Hexalith/{repo_b}/blob/refs/heads/main/docs/guide_(1).md)\n"
+                f"[Tree](https://github.com/Hexalith/{repo_b}/tree/refs/heads/main/docs)\n"
+                f"[Raw](https://github.com/Hexalith/{repo_b}/raw/refs/heads/main/README.md)\n"
+                f"See https://github.com/Hexalith/{repo_b}/blob/main/README.md for info.\n"
+                # Invalid: tag ref named main
+                f"[Tag](https://github.com/Hexalith/{repo_b}/blob/refs/tags/main/README.md)\n"
+                # Invalid: non-main heads ref
+                f"[Dev](https://github.com/Hexalith/{repo_b}/blob/refs/heads/develop/README.md)\n"
+                # Invalid: broken bare cross-repo file link
+                f"Broken bare: https://github.com/Hexalith/{repo_b}/blob/main/docs/missing.md.\n"
+            ),
+        })
+        findings, _, _ = run_paired_check(
+            ROOT,
+            registry,
+            repos=[repo_a],
+            mode="fail",
+            pins={repo_a: "a" * 40, repo_b: "b" * 40},
+            trees={repo_a: tree_a, repo_b: tree_b},
+        )
+        link_findings = [f for f in findings if f.rule == "D-LINK"]
+        self.assertEqual(len(link_findings), 3)
+        hints = [f.hint for f in link_findings]
+        self.assertEqual(sum("main branch" in h for h in hints), 2)
+        self.assertEqual(sum("broken target path" in h for h in hints), 1)
+
     def test_cicd_managed_repo_rejects_docs_json_and_validates_ci_json(self):
         repo = "Hexalith.Managed"
         pinned_sha = "3d3c42e5aac5ba805825da76410c181273ba90b1"
