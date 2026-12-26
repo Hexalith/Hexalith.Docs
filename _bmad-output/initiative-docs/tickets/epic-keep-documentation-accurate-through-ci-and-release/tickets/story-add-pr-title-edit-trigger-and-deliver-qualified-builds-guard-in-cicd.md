@@ -7,7 +7,7 @@ covers: [R2, R9, R10, R11, R14]
 invariants: [NFR-5, NFR-9]
 context: [_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md, _bmad-output/initiative-docs/deferred-work.md, docs/documentation-standard.md]
 after: [10]
-refined: false
+refined: true
 hitl: true
 risk: medium
 ---

@@ -6,7 +6,7 @@ parent: epic-keep-documentation-accurate-through-ci-and-release
 covers: [R8]
 invariants: [NFR-3, NFR-9]
 context: [_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md]
-after: [6]
+after: [6, 13]
 refined: true
 hitl: true
 risk: medium
@@ -54,4 +54,5 @@ Verify: Review the [proposed policy](https://github.com/Hexalith/Hexalith.CiCd/b
 ## Notes
 
 - Medium risk. Unverified results could misstate quality across all enrolled repositories.
+- Sequenced after [Builds guard patch release (2.13)](story-fix-reproduced-builds-guard-bypasses-and-publish-patch-release.md) so the Builds Sonar release builds on top of the patched guard without colliding on Builds CI workflows; maintainer policy and access approvals proceed in parallel.
 - Unknown: Have CiCd maintainers approved the Sonar amendments to AD-7, AD-12, AD-14 and AD-21 and has the organization maintainer authorized the Builds project and isolated access?

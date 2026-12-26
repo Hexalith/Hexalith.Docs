@@ -216,7 +216,7 @@ context = [
     "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md",
 ]
-after = [6]
+after = [6, 13]
 unknown = "Have CiCd maintainers approved the Sonar amendments to AD-7, AD-12, AD-14 and AD-21 and has the organization maintainer authorized the Builds project and isolated access?"
 references = [
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-17",
