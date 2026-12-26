@@ -134,21 +134,71 @@ references = [
 ]
 
 [[entry]]
+id = 13
+type = "story"
+title = "Fix reproduced Builds guard bypasses and publish patch release"
+description = "The Builds maintainer patches the three guard bypasses reproduced in v6.24.0–v6.24.2 and publishes a new immutable patch release with the embedded CLI approval reader intact. Story 2.10 receives the new tag and release evidence for independent re-qualification."
+verify = "Run Builds' locked Python 3.12 guard/restore suite on the new tag (> v6.24.2), replay all three reproduced bypasses (including a multi-commit push range and directory-prefix case variants) expecting refusal (drift=false on bundled violations), and run the extracted embedded authority verifier from both published CLI packages outside a checkout."
+covers = ["R2", "R11"]
+invariants = ["NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md",
+    "_bmad-output/initiative-docs/deferred-work.md",
+]
+after = [6]
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-11 and AD-12",
+    "reproduction — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md, Reproduced blocking defects in v6.24.1 (and v6.24.2)",
+    "deferred — _bmad-output/initiative-docs/deferred-work.md, Builds guard bypass fixes",
+]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
 id = 10
 type = "story"
 title = "Qualify the released Builds guard for CiCd delivery"
-description = "The Builds maintainer identifies a released guard that enforces the planning ID ban and exact revision approvals. CiCd can verify that release before selecting it for managed delivery."
-verify = "Match the tag to the release and CI run, then compare accepted and rejected commits using the tagged guard, approval reader and restore path."
+description = "The Builds maintainer identifies the patched guard release above v6.24.2 from Story 2.13 that enforces the planning ID ban and exact revision approvals. Independent qualification verifies that release before CiCd guard delivery (2.14) and CiCd integration (2.7) select it for managed delivery."
+verify = "Match the tag to the release and CI run, then compare accepted and rejected commits (including all three previously reproduced bypasses) using the tagged guard, approval reader and restore path."
 covers = ["R2", "R11"]
 invariants = ["NFR-9"]
 context = [
     "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
     "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md",
 ]
-after = [6]
+after = [6, 13]
 references = [
     "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-11 and AD-12",
     "qualification — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md, Revisions and decisions",
+    "prior run — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md, Reproduced blocking defects in v6.24.1 (and v6.24.2)",
+]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 14
+type = "story"
+title = "Add PR title edit trigger and deliver qualified Builds guard in CiCd"
+description = "The CiCd maintainer adds pull_request.types (including edited) to rendered module CI workflows and delivers the Story 2.10-qualified Builds guard release across registered managed modules without waiting on Sonar approval. Live withheld v6.24.1/v6.24.2 deliveries and CiCd's own documentation pin move to the qualified tag."
+verify = "Confirm zero render drift with pull_request.types [opened, synchronize, reopened, edited], pass full hosted CiCd validation, verify registered delivered/* refs advance to the qualified tag with hosted warning parity, and confirm editing a PR title re-triggers the guard."
+covers = ["R2", "R9", "R10", "R11", "R14"]
+invariants = ["NFR-5", "NFR-9"]
+context = [
+    "_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md",
+    "_bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md",
+    "_bmad-output/initiative-docs/deferred-work.md",
+    "docs/documentation-standard.md",
+]
+after = [10]
+references = [
+    "architecture — _bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, AD-2, AD-6, AD-8, AD-11 and AD-12",
+    "finding — _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-qualify-the-released-builds-guard-for-cicd-delivery-result.md, Separate verified handoff defect in Hexalith.CiCd (for Story 2.7)",
+    "deferred — _bmad-output/initiative-docs/deferred-work.md, CiCd PR title trigger",
+    "catalog — docs/documentation-standard.md, D-PLANNING and D-ENFORCEMENT",
 ]
 hitl = true
 risk = "medium"
@@ -206,7 +256,7 @@ refine = true
 id = 7
 type = "story"
 title = "Deliver docs knobs, suppressions, commit-lint ban, and Sonar decision in CiCd"
-description = "CiCd delivers managed checks, protected files, the planning ID ban and shared Sonar analysis using the qualified Builds guard and scanner. The Docs maintainer verifies the reusable caller with the paired check before adopting the validated CiCd revision."
+description = "Building on the qualified guard and PR-title trigger delivery (2.14) plus shared Sonar proof (2.11) and Docs caller verification (2.12), CiCd delivers shared Sonar analysis, registers the remaining four managed targets, verifies pilot sample transition and release-policy admission, and hands off the validated CiCd revision for Docs maintainer adoption."
 verify = "Compare a managed module’s local and hosted checks with the released Builds contract, test guard failures, verify quality gate and coverage on main, and match the Docs pin to the delivered CiCd policy."
 covers = ["R1", "R2", "R3", "R8", "R9", "R10", "R11", "R14"]
 invariants = ["NFR-3", "NFR-5", "NFR-7", "NFR-9"]
@@ -221,7 +271,7 @@ context = [
     "docs/module-registry.json",
     "docs/development.md",
 ]
-after = [6, 10, 11, 12]
+after = [6, 10, 11, 12, 14]
 hitl = true
 risk = "medium"
 refine = true

@@ -6,7 +6,7 @@ parent: epic-keep-documentation-accurate-through-ci-and-release
 covers: [R1, R2, R3, R8, R9, R10, R11, R14]
 invariants: [NFR-3, NFR-5, NFR-7, NFR-9]
 context: [_bmad-output/initiative-docs/architecture-docs-2026-11-11/architecture-docs-2026-11-11.md, _bmad-output/initiative-docs/launch-ledger.md, _bmad-output/initiative-docs/tickets/epic-keep-documentation-accurate-through-ci-and-release/tickets/story-deliver-full-docs-checker-sample-step-and-release-selector-in-builds-plan.md, _bmad-output/initiative-docs/prd-docs-2026-11-09/prd-docs-2026-11-09.md, references/Hexalith.CiCd/_bmad-output/initiative-cicd/architecture-cicd-2026-11-07/architecture-cicd-2026-11-07.md, references/Hexalith.CiCd/docs/ad-12-native-readme-samples.md, docs/documentation-standard.md, docs/module-registry.json, docs/development.md]
-after: [6, 10, 11, 12]
+after: [6, 10, 11, 12, 14]
 refined: true
 hitl: true
 risk: medium
@@ -18,7 +18,7 @@ risk: medium
 
 A maintainer can reproduce a managed module’s documentation checks and see its real SonarQube Cloud results on `main`. Implement the shared policy and delivery in standalone `Hexalith.CiCd`. Start from the [Builds handoff](story-deliver-full-docs-checker-sample-step-and-release-selector-in-builds-plan.md#hosted-comparison).
 
-Use the [25 December rollout dependencies](../epic-keep-documentation-accurate-through-ci-and-release.md#rollout-dependencies-on-25-december-2026) for the remaining work. Completion requires the qualified guard (2.10), released shared scanner (2.11) and paired Docs verifier (2.12). Recheck the guard on the exact scanner release selected for delivery.
+Use the [26 December rollout dependencies](../epic-keep-documentation-accurate-through-ci-and-release.md#rollout-dependencies-on-26-december-2026) (superseding the [25 December baseline](../epic-keep-documentation-accurate-through-ci-and-release.md#rollout-dependencies-on-25-december-2026)) for the remaining work. Completion requires the Builds guard patch (2.13), re-qualified guard (2.10), CiCd PR-title edit trigger and qualified-guard re-delivery (2.14), released shared scanner (2.11), and paired Docs verifier (2.12). Recheck the guard on the exact scanner release selected for delivery.
 
 CiCd and Builds maintainers confirm the inputs before rendering. The organization maintainer provisions Sonar access and verifies each project. Pilot owners coordinate the sample transition. The Docs maintainer controls registry keys and adoption of the verified CiCd revision.
 
@@ -82,7 +82,7 @@ Verify: Run `run-with-temp uv run --locked --script --python 3.12 tools/render.p
 
 ### Handoff and rollout
 
-The revisions in steps 1–3 describe the original handoff. Builds v6.24.0 supersedes the wait for a guard release in the [local result](story-deliver-docs-knobs-suppressions-commit-lint-ban-and-sonar-de-result.md). Qualification remains open.
+The revisions in steps 1–3 describe the original handoff. On 25–26 December, `Hexalith.CiCd` merged `feat/documentation-policy` (`59a27942`) and delivered withheld `v6.24.2` to 12 `delivered/*` refs (`6b11a052`, `v2026.12.25`; `Hexalith.Works` stayed held at `16d38142` on `v6.24.1`), while `templates/.github/workflows/ci.yml.j2` still omits `pull_request.types: edited` and `ChatBot`, `Platform`, `Projects`, and `Timesheets` still lack registration. [Story 2.13](story-fix-reproduced-builds-guard-bypasses-and-publish-patch-release.md), [Story 2.10](story-qualify-the-released-builds-guard-for-cicd-delivery.md), and [Story 2.14](story-add-pr-title-edit-trigger-and-deliver-qualified-builds-guard-in-cicd.md) replace those withheld deliveries and close the PR-title trigger gap ahead of Sonar completion here.
 
 1. **Verify the baseline.** Story 2.6 is built and in review. Builds release run `51684768046` published `v6.23.3` at `d9c91e14376677edf7483a9b085b383963930d4f`. Both Docs PR #6 jobs passed in run `51710227013` on the tree of `e5e1e185`. Docs snapshot `37740baa` selected that release in its workflow but pinned Builds `e7028e68` directly. Use the released tag for parity. Reconcile this difference before claiming fresh Docs parity.
 2. **Confirm managed inputs with Builds.** Docs pins CiCd `3dbeee98c2fa4b846906f6ad9d54a60446a03431`. Its `builds-version` already selects v6.23.3. The 13 registered module commits match the rendered configuration and release gitlink. They use `warn` and omit both new fields. Recheck all 17 targets at delivery. ChatBot, Platform, Projects and Timesheets lack setup at this snapshot. Keep Platform’s registered `tuple-ci.yml` until CiCd delivers `ci.yml`.

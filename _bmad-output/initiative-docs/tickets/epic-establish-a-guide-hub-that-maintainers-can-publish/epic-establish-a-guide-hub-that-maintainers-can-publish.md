@@ -65,4 +65,5 @@ The security review and signed-out checks gate linking. This does not turn a rec
 
 ## Notes
 
+- 2026-12-26 — Commit `6d73df2` advanced all 19 direct submodule pins past the 25 December renewal in `1.5` (`d5cb580`), expiring 19 of 21 owner confirmations ([reconciliation](../../launch-ledger.md#inventory-reconciliation-on-26-december-2026)); only `Hexalith.BmadSkills` and `Hexalith.Docs` remain confirmed. Leave `1.5` in review pending owner direction on whether to slice `1.6` now or batch re-confirmation after Epic 2 (`2.13`→`2.10`→`2.14` and `2.7`) stabilizes the Builds and CiCd pins.
 - Decision: 2026-12-25 — Keep the original standard and inventory work (1.2) in review. [Renew package inventories (1.5)](tickets/story-renew-package-inventories-at-the-reviewed-revisions.md) follows it because [17 more ledger claims expired](../../launch-ledger.md#inventory-reconciliation-on-25-december-2026). Request the two pilot reviews first. A maintainer can record each decision independently. A later source or ID change reopens that row. Prior reviews remain evidence for their original inputs only.
