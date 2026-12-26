@@ -1,7 +1,7 @@
 ---
 title: "Fix reproduced Builds guard bypasses and publish patch release"
 ticket: 13
-status: built
+status: done
 interactive: true
 review: "medium"
 baseline_revision: "1911b2fb5c26df7988cd12f8d59949d856c7733c"
