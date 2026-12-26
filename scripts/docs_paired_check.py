@@ -24,7 +24,7 @@ SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 MARKDOWN_LINK_RE = re.compile(r"(?<![\\])(!?)\[([^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*)\]\(([^)\n]+)\)")
 MARKDOWN_LINK_PREFIX_RE = re.compile(r"(?<![\\])(!?)\[([^\[\]\n]*(?:\[[^\[\]\n]*\][^\[\]\n]*)*)\]\(")
 NESTED_IMAGE_PREFIX_RE = re.compile(r"(?<![\\])!\[[^\[\]\n]*\]\(")
-REF_DEF_RE = re.compile(r"^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?")
+REF_DEF_RE = re.compile(r"^ {0,3}\[((?:\\.|[^\]\\])+)\]:[ \t]*<?([^\s>]+)>?")
 AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
 ENTITY_RE = re.compile(r"&(?:#[xX][0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]+);")
 HTML_ATTRIBUTES = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
@@ -42,9 +42,11 @@ SONAR_BADGE_RE = re.compile(
 )
 SONAR_PROJECT_RE = re.compile(r"(?:[?&])project=([^&\s)\]>\"']+)", re.IGNORECASE)
 LINKED_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\(([^)\n]+)\)\]\(([^)\n]+)\)")
-REF_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\[([^\[\]\n]*)\]\]\[([^\[\]\n]*)\]")
-REF_LINKED_INLINE_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\(([^)\n]+)\)\]\[([^\[\]\n]*)\]")
-INLINE_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\]\[([^\[\]\n]*)\]\]\(([^)\n]+)\)")
+REF_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[(!\[([^\[\]\n]*)\](?:\[([^\[\]\n]*)\])?)\]\[([^\[\]\n]*)\]")
+REF_LINKED_INLINE_IMAGE_RE = re.compile(r"(?<![\\])\[(!\[([^\[\]\n]*)\]\(([^)\n]+)\))\]\[([^\[\]\n]*)\]")
+INLINE_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[!\[([^\[\]\n]*)\](?:\[([^\[\]\n]*)\])?\]\(([^)\n]+)\)")
+SHORTCUT_LINKED_INLINE_IMAGE_RE = re.compile(r"(?<![\\])\[(!\[([^\[\]\n]*)\]\(([^)\n]+)\))\](?![\[(])")
+SHORTCUT_LINKED_REF_IMAGE_RE = re.compile(r"(?<![\\])\[(!\[([^\[\]\n]*)\](?:\[([^\[\]\n]*)\])?)\](?![\[(])")
 STANDALONE_IMAGE_RE = re.compile(r"(?<![\\])!\[([^\[\]\n]*)\]\(([^)\n]+)\)")
 REF_STANDALONE_IMAGE_RE = re.compile(r"(?<![\\])!\[([^\[\]\n]*)\]\[([^\[\]\n]*)\]")
 SHIELDS_WORKFLOW_BADGE_RE = re.compile(
@@ -81,7 +83,7 @@ DOMAIN_MODULE_RE = re.compile(r"\bdomain\s+modules?\b", re.IGNORECASE)
 BUSINESS_MODULE_RE = re.compile(r"\bbusiness\s+modules?\b", re.IGNORECASE)
 ASPIRE_RUN_RE = re.compile(r"\baspire\s+run\b", re.IGNORECASE)
 ASPIRE_NEGATION_RE = re.compile(
-    r"\b(?:only\s+(?:Hexalith\.)?Platform|never|do\s+not|not\s+use)\b",
+    r"\b(?:only\s+(?:Hexalith\.)?Platform|never|do\s+not|don['\u2019]t|not\s+use)\b",
     re.IGNORECASE,
 )
 CONFINEMENT_CUE_RE = re.compile(
@@ -855,7 +857,8 @@ def is_badge_image(url: str) -> bool:
 
 
 def _normalize_ref_label(label: str) -> str:
-    return re.sub(r"\s+", " ", label.strip()).casefold()
+    unescaped = re.sub(r"\\([\[\]])", r"\1", label)
+    return re.sub(r"\s+", " ", unescaped.strip()).casefold()
 
 
 def extract_badges(markdown: str) -> list[BadgeOccurrence]:
@@ -876,6 +879,11 @@ def extract_badges(markdown: str) -> list[BadgeOccurrence]:
     def _resolve_ref(explicit_label: str, fallback_text: str) -> str | None:
         key = _normalize_ref_label(explicit_label or fallback_text)
         return ref_defs.get(key) if key else None
+
+    def _resolve_outer_ref(explicit_label: str, inner_raw: str, alt_text: str) -> str | None:
+        if explicit_label:
+            return _resolve_ref(explicit_label, "")
+        return _resolve_ref(inner_raw, "") or _resolve_ref("", alt_text)
 
     badges: list[BadgeOccurrence] = []
     for lineno, line in enumerate(visible, 1):
@@ -901,28 +909,46 @@ def extract_badges(markdown: str) -> list[BadgeOccurrence]:
             if _overlaps(match.start(), match.end()):
                 continue
             covered.append((match.start(), match.end()))
-            img_url = _resolve_ref(match.group(2), match.group(1))
-            link_url = _resolve_ref(match.group(3), match.group(1))
+            img_url = _resolve_ref(match.group(3) or "", match.group(2))
+            link_url = _resolve_outer_ref(match.group(4), match.group(1), match.group(2))
             if img_url and is_badge_image(img_url):
-                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(1))))
+                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(2))))
 
         for match in REF_LINKED_INLINE_IMAGE_RE.finditer(cleaned):
             if _overlaps(match.start(), match.end()):
                 continue
             covered.append((match.start(), match.end()))
-            img_url = clean_link_destination(match.group(2))
-            link_url = _resolve_ref(match.group(3), match.group(1))
+            img_url = clean_link_destination(match.group(3))
+            link_url = _resolve_outer_ref(match.group(4), match.group(1), match.group(2))
             if img_url and is_badge_image(img_url):
-                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(1))))
+                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(2))))
 
         for match in INLINE_LINKED_REF_IMAGE_RE.finditer(cleaned):
             if _overlaps(match.start(), match.end()):
                 continue
             covered.append((match.start(), match.end()))
-            img_url = _resolve_ref(match.group(2), match.group(1))
+            img_url = _resolve_ref(match.group(2) or "", match.group(1))
             link_url = clean_link_destination(match.group(3)) or None
             if img_url and is_badge_image(img_url):
                 line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(1))))
+
+        for match in SHORTCUT_LINKED_INLINE_IMAGE_RE.finditer(cleaned):
+            if _overlaps(match.start(), match.end()):
+                continue
+            covered.append((match.start(), match.end()))
+            img_url = clean_link_destination(match.group(3))
+            link_url = _resolve_outer_ref("", match.group(1), match.group(2))
+            if img_url and is_badge_image(img_url):
+                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(2))))
+
+        for match in SHORTCUT_LINKED_REF_IMAGE_RE.finditer(cleaned):
+            if _overlaps(match.start(), match.end()):
+                continue
+            covered.append((match.start(), match.end()))
+            img_url = _resolve_ref(match.group(3) or "", match.group(2))
+            link_url = _resolve_outer_ref("", match.group(1), match.group(2))
+            if img_url and is_badge_image(img_url):
+                line_hits.append((match.start(), BadgeOccurrence(lineno, img_url, link_url, match.group(2))))
 
         for match in STANDALONE_IMAGE_RE.finditer(cleaned):
             if _overlaps(match.start(), match.end()):
@@ -988,10 +1014,102 @@ def _parse_yaml_inline_list(raw: str) -> list[str]:
     return items
 
 
+def _branch_glob_matches(pattern: str, branch: str) -> bool:
+    regex_parts = ["^"]
+    idx = 0
+    length = len(pattern)
+    while idx < length:
+        if pattern[idx:idx + 3] == "**/":
+            regex_parts.append("(?:.*/)?")
+            idx += 3
+        elif pattern[idx:idx + 2] == "**":
+            regex_parts.append(".*")
+            idx += 2
+        elif pattern[idx] == "*":
+            regex_parts.append("[^/]*")
+            idx += 1
+        elif pattern[idx] == "?":
+            regex_parts.append("[^/]")
+            idx += 1
+        elif pattern[idx] == "[":
+            close = pattern.find("]", idx + 1)
+            if close != -1:
+                body = pattern[idx + 1:close]
+                if body.startswith("!"):
+                    body = "^" + body[1:]
+                regex_parts.append(f"[{body}]")
+                idx = close + 1
+            else:
+                regex_parts.append(re.escape("["))
+                idx += 1
+        else:
+            regex_parts.append(re.escape(pattern[idx]))
+            idx += 1
+    regex_parts.append("$")
+    try:
+        return re.fullmatch("".join(regex_parts), branch) is not None
+    except re.error:
+        return pattern == branch
+
+
 def _branch_patterns_include(patterns: list[str], default_branch: str) -> bool:
-    if f"!{default_branch}" in patterns:
+    cleaned = [p for p in patterns if p]
+    if not cleaned:
         return False
-    return default_branch in patterns or "*" in patterns or "**" in patterns
+    has_positive = any(not p.startswith("!") for p in cleaned)
+    included = not has_positive
+    for pattern in cleaned:
+        if pattern.startswith("!"):
+            if _branch_glob_matches(pattern[1:], default_branch):
+                included = False
+        elif _branch_glob_matches(pattern, default_branch):
+            included = True
+    return included
+
+
+def _extract_balanced_flow(raw: str, open_idx: int, open_ch: str, close_ch: str) -> str | None:
+    depth = 0
+    in_single = False
+    in_double = False
+    idx = open_idx
+    while idx < len(raw):
+        ch = raw[idx]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "\\" and in_double:
+            idx += 1
+        elif not in_single and not in_double:
+            if ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                if depth == 0:
+                    return raw[open_idx:idx + 1]
+        idx += 1
+    return None
+
+
+def _collect_yaml_flow(
+    lines: list[tuple[int, str]],
+    start_idx: int,
+    initial_text: str,
+    open_ch: str,
+    close_ch: str,
+) -> str:
+    combined = initial_text.strip()
+    balanced = _extract_balanced_flow(combined, 0, open_ch, close_ch)
+    if balanced is not None:
+        return balanced
+    parts = [combined]
+    for _, text in lines[start_idx + 1:]:
+        parts.append(text)
+        joined = " ".join(parts)
+        balanced = _extract_balanced_flow(joined, 0, open_ch, close_ch)
+        if balanced is not None:
+            return balanced
+    return " ".join(parts)
 
 
 def _parse_yaml_list_field(
@@ -1002,9 +1120,16 @@ def _parse_yaml_list_field(
 ) -> list[str]:
     cleaned = inline_value.strip()
     if cleaned.startswith("["):
-        return _parse_yaml_inline_list(cleaned)
+        return _parse_yaml_inline_list(_collect_yaml_flow(lines, start_idx, cleaned, "[", "]"))
     if cleaned:
         return [cleaned.strip("'\"")]
+    if (
+        start_idx + 1 < len(lines)
+        and lines[start_idx + 1][0] > field_indent
+        and lines[start_idx + 1][1].startswith("[")
+    ):
+        flow = _collect_yaml_flow(lines, start_idx + 1, lines[start_idx + 1][1], "[", "]")
+        return _parse_yaml_inline_list(flow)
     values: list[str] = []
     idx = start_idx + 1
     while idx < len(lines):
@@ -1019,24 +1144,12 @@ def _parse_yaml_list_field(
     return values
 
 
-def _extract_balanced_braces(raw: str, open_idx: int) -> str | None:
-    depth = 0
-    for idx in range(open_idx, len(raw)):
-        if raw[idx] == "{":
-            depth += 1
-        elif raw[idx] == "}":
-            depth -= 1
-            if depth == 0:
-                return raw[open_idx:idx + 1]
-    return None
-
-
 def _flow_push_runs_on_default_branch(push_flow: str, default_branch: str) -> bool:
-    inner = push_flow[1:-1]
-    bi_match = re.search(r"branches-ignore\s*:\s*(\[[^\]]*\]|[^,}]+)", inner)
+    inner = push_flow[1:-1] if push_flow.startswith("{") and push_flow.endswith("}") else push_flow
+    bi_match = re.search(r"(?:^|[{,\s])(?:'|\")?branches-ignore(?:'|\")?\s*:\s*(\[[^\]]*\]|[^,}]+)", inner)
     if bi_match:
         return not _branch_patterns_include(_parse_yaml_inline_list(bi_match.group(1)), default_branch)
-    b_match = re.search(r"(?<!-)\bbranches\s*:\s*(\[[^\]]*\]|[^,}]+)", inner)
+    b_match = re.search(r"(?:^|[{,\s])(?:'|\")?branches(?:'|\")?\s*:\s*(\[[^\]]*\]|[^,}]+)", inner)
     if b_match:
         return _branch_patterns_include(_parse_yaml_inline_list(b_match.group(1)), default_branch)
     if re.search(r"\btags(?:-ignore)?\s*:", inner):
@@ -1069,14 +1182,16 @@ def workflow_runs_on_default_branch_push(yaml_text: str, default_branch: str = "
 
     if on_inline:
         if on_inline.startswith("["):
-            return "push" in _parse_yaml_inline_list(on_inline)
+            on_flow = _collect_yaml_flow(parsed_lines, on_idx, on_inline, "[", "]")
+            return "push" in _parse_yaml_inline_list(on_flow)
         if on_inline.startswith("{"):
-            push_key = re.search(r"(?:^|[{,\s])(?:push|'push'|\"push\")\s*:", on_inline)
+            on_flow = _collect_yaml_flow(parsed_lines, on_idx, on_inline, "{", "}")
+            push_key = re.search(r"(?:^|[{,\s])(?:push|'push'|\"push\")\s*:", on_flow)
             if not push_key:
                 return False
-            rest = on_inline[push_key.end():].lstrip()
+            rest = on_flow[push_key.end():].lstrip()
             if rest.startswith("{"):
-                balanced = _extract_balanced_braces(rest, 0)
+                balanced = _extract_balanced_flow(rest, 0, "{", "}")
                 if balanced is not None:
                     return _flow_push_runs_on_default_branch(balanced, default_branch)
             return True
@@ -1110,8 +1225,9 @@ def workflow_runs_on_default_branch_push(yaml_text: str, default_branch: str = "
         return False
 
     if push_inline and push_inline not in ("{}", "null", "~"):
-        if push_inline.startswith("{") and push_inline.endswith("}"):
-            return _flow_push_runs_on_default_branch(push_inline, default_branch)
+        if push_inline.startswith("{"):
+            push_flow = _collect_yaml_flow(on_children, push_idx, push_inline, "{", "}")
+            return _flow_push_runs_on_default_branch(push_flow, default_branch)
         return True
 
     push_children: list[tuple[int, str]] = []
@@ -1279,7 +1395,7 @@ def check_badges(
     configured_license = badges_cfg.get("licenseFile")
     configured_sonar = badges_cfg.get("sonarKey")
     managed = cicd_adopted(row, tree)
-    package_ids = set(row["packages"]["ids"])
+    package_ids = {str(pkg).casefold() for pkg in row["packages"]["ids"]}
     expected_repo_slug = f"Hexalith/{repo_name}".casefold()
     workflow_files = {
         PurePosixPath(p).name
@@ -1405,7 +1521,7 @@ def check_badges(
                         hint="Use a stable NuGet version badge (img.shields.io/nuget/v/<package>).",
                         checked_page=True,
                     ))
-                elif not package_ids or pkg_id not in package_ids:
+                elif not package_ids or pkg_id.casefold() not in package_ids:
                     findings.append(Finding(
                         repository=repo_name,
                         file="README.md",
@@ -1612,6 +1728,13 @@ def _has_unsafe_secret_instruction(content: str) -> bool:
     return False
 
 
+def _has_unnegated_aspire_run(content: str) -> bool:
+    return any(
+        ASPIRE_RUN_RE.search(line) and not ASPIRE_NEGATION_RE.search(line)
+        for line in content.splitlines()
+    )
+
+
 def check_prompts_and_run_it(
     repo_name: str,
     file_path: str,
@@ -1641,7 +1764,7 @@ def check_prompts_and_run_it(
 
         prompt = is_prompt(item)
         content = item.content
-        if (in_run_it or prompt) and repo_name != "Hexalith.Platform" and ASPIRE_RUN_RE.search(content):
+        if (in_run_it or prompt) and repo_name != "Hexalith.Platform" and _has_unnegated_aspire_run(content):
             add(item.line, "D-QUICKSTART",
                 "Replace aspire run with the pinned hexalith-module command outside Hexalith.Platform.")
         if not prompt:
