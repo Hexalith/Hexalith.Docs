@@ -42,7 +42,7 @@ TOOL_COMMANDS = {
 }
 INSTALL_FENCE_LANGS = frozenset({"sh", "bash", "shell", "pwsh", "powershell", "console"})
 DOTNET_ADD_PACKAGE_RE = re.compile(
-    r"\bdotnet\s+(?:add\s+(?:[^\s;&|]+\s+)?package|package\s+add)\s+([A-Za-z0-9][A-Za-z0-9_.-]*)"
+    r"""\bdotnet\s+(?:add\s+(?:[^\s;&|]+\s+)?package|package\s+add)\s+(?:"([A-Za-z0-9][A-Za-z0-9_.-]*)"|'([A-Za-z0-9][A-Za-z0-9_.-]*)'|([A-Za-z0-9][A-Za-z0-9_.-]*))"""
 )
 DOTNET_NEW_CONSOLE_RE = re.compile(
     r"\bdotnet\s+new\s+console\b[^\n;&|]*(?:--name|-n)\s+([A-Za-z_][A-Za-z0-9_.-]*)"
@@ -259,7 +259,8 @@ def extract_samples(
                 if match := DOTNET_NEW_CONSOLE_RE.match(command):
                     consumer_name = match[1]
                 if match := DOTNET_ADD_PACKAGE_RE.match(command):
-                    installs.setdefault(match[1].casefold(), match[1])
+                    package_id = next(group for group in match.groups() if group is not None)
+                    installs.setdefault(package_id.casefold(), package_id)
         else:
             raise SampleError("D-QUICKSTART", "expected exactly one 'text' output block after csharp blocks",
                               file=source_file, line=block.line)
@@ -430,7 +431,8 @@ def pack_projects(
     runner=subprocess.run,
 ) -> None:
     """Pack source projects in Release configuration into output_feed at the unique local version."""
-    output_feed.mkdir(parents=True, exist_ok=True)
+    resolved_feed = output_feed.resolve()
+    resolved_feed.mkdir(parents=True, exist_ok=True)
     env = {
         **os.environ,
         "DOTNET_NOLOGO": "1",
@@ -446,7 +448,7 @@ def pack_projects(
             "Release",
             "--no-restore",
             "--output",
-            str(output_feed.resolve()),
+            str(resolved_feed),
             f"-p:PackageVersion={version}",
             f"-p:Version={version}",
             f"-p:MinVerVersionOverride={version}",
@@ -918,9 +920,11 @@ def verify_samples(
         }
 
     resolved_tfm = resolve_target_framework(repo_root, packing=pack, runner=runner) if all_samples or pack else None
+    if local_feed is not None:
+        local_feed = local_feed.resolve()
 
     with tempfile.TemporaryDirectory(prefix="hexalith-feed-") as temp_feed_str:
-        feed_dir = Path(temp_feed_str) if pack or local_feed is None else local_feed
+        feed_dir = Path(temp_feed_str).resolve() if pack or local_feed is None else local_feed
         expected_version = version
         expected_readmes: dict[str, str] = {}
 

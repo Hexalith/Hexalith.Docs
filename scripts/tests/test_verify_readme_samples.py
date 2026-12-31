@@ -1001,6 +1001,64 @@ Run it.
         self.assertFalse(payload["passed"])
         self.assertIn("unexpected error (OSError): boom", payload["error"])
 
+    def test_pack_with_relative_local_feed_resolves_against_process_cwd(self):
+        readme_text = "### Use the package\n```csharp\nConsole.WriteLine(7);\n```\n```text\n7\n```\n"
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            work_cwd = base / "docs-cwd"
+            work_cwd.mkdir()
+            repo = base / "target-repo"
+            repo.mkdir()
+            (repo / "README.md").write_text(readme_text, encoding="utf-8")
+            (repo / "global.json").write_text(json.dumps({"sdk": {"version": "11.0.100"}}), encoding="utf-8")
+            (repo / "Demo.csproj").write_text(
+                "<Project><PropertyGroup><PackageId>Demo</PackageId><IsPackable>true</IsPackable></PropertyGroup></Project>",
+                encoding="utf-8",
+            )
+
+            expected_feed = (work_cwd / "rel-feed").resolve()
+            seen_outputs = []
+
+            def fake_runner(cmd, **kwargs):
+                if cmd[1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="11.0.101", stderr="")
+                if cmd[1] == "pack":
+                    out_arg = Path(cmd[cmd.index("--output") + 1])
+                    seen_outputs.append(out_arg)
+                    self.assertTrue(out_arg.is_absolute())
+                    ver = next(arg.split("=", 1)[1] for arg in cmd if arg.startswith("-p:PackageVersion="))
+                    make_nupkg(out_arg / f"Demo.{ver}.nupkg", "Demo", ver, readme_text)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="packed\n", stderr="")
+                write_assets(cmd, kwargs)
+                if cmd[1] == "exec":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="7\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            prev_cwd = Path.cwd()
+            try:
+                os.chdir(work_cwd)
+                report = samples.verify_samples(repo, pack=True, local_feed=Path("rel-feed"), runner=fake_runner)
+            finally:
+                os.chdir(prev_cwd)
+
+            self.assertTrue(report["passed"])
+            self.assertEqual(len(seen_outputs), 1)
+            self.assertTrue(seen_outputs[0].is_absolute())
+            self.assertTrue(expected_feed.is_dir())
+            self.assertTrue(any(expected_feed.glob("Demo.*.nupkg")))
+
+    def test_root_sample_parses_quoted_package_ids(self):
+        quoted_md = (
+            '### Use the package\n```sh\ndotnet add package "Pkg.One"\ndotnet add package \'Pkg.Two\'\n```\n'
+            "```csharp\nConsole.WriteLine(1);\n```\n```text\n1\n```\n"
+        )
+        quoted_groups = samples.extract_samples(quoted_md, is_root=True)
+        self.assertEqual(quoted_groups[0].install_packages, ("Pkg.One", "Pkg.Two"))
+        self.assertEqual(
+            samples.resolve_sample_references(quoted_groups[0], {"Pkg.One": "1.0.0", "Pkg.Two": "1.0.0", "Pkg.Three": "1.0.0"}),
+            [("Pkg.One", "1.0.0"), ("Pkg.Two", "1.0.0")],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
