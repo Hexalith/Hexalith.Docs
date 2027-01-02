@@ -53,3 +53,4 @@ Verify: Run `run-with-temp python3 -m unittest discover -s scripts/tests -p test
 ## Notes
 
 - Medium risk. A false match could admit unsupported public badges.
+- Story 2.11 handoff: released caller contract is Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1 (53d21932) with required inputs organization, project-key, solution; optional sonar-region, job-timeout-minutes (45), enabled (true); caller permissions contents: read and id-token: write; no outputs/secrets; enabled: false/fork/non-main skip non-credit.
