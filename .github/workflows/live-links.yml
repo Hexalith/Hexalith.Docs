@@ -20,7 +20,103 @@ jobs:
           persist-credentials: false
           submodules: false
       - name: Initialize direct reference submodules
-        run: git -C docs -c submodule.recurse=false -c fetch.recurseSubmodules=false submodule update --init
+        run: |
+          python3 -I - << 'PY'
+          import concurrent.futures
+          import re
+          import subprocess
+          from pathlib import Path
+
+          root = Path("docs").resolve()
+          git_flags = (
+              "-c", "core.hooksPath=/dev/null",
+              "-c", "credential.helper=",
+              "-c", "protocol.file.allow=never",
+              "-c", "protocol.ext.allow=never",
+              "-c", "submodule.recurse=false",
+              "-c", "fetch.recurseSubmodules=false",
+              "-c", "filter.lfs.smudge=",
+              "-c", "filter.lfs.required=false",
+          )
+          sparse_patterns = (
+              "/README.md",
+              "/src/README.md",
+              "/src/*/README.md",
+              "/src/**/README.md",
+              "/docs/*.md",
+              "/docs/**/*.md",
+              "/.github/hexalith-docs.json",
+              "/.github/hexalith-ci.json",
+          )
+
+          def run(args, cwd=root):
+              proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=120)
+              if proc.returncode != 0:
+                  raise RuntimeError(f"{args} failed ({proc.returncode}): {proc.stderr.strip()}")
+              return proc.stdout
+
+          declared = {}
+          raw_cfg = run(["git", *git_flags, "config", "-z", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.(path|url)$"])
+          for record in raw_cfg.split("\0"):
+              if not record:
+                  continue
+              key, value = record.split("\n", 1)
+              section, field = key.rsplit(".", 1)
+              declared.setdefault(section, {})[field] = value
+          by_path = {entry["path"]: entry["url"] for entry in declared.values()}
+
+          targets = []
+          for entry in run(["git", *git_flags, "ls-tree", "-z", "HEAD:references"]).split("\0"):
+              if not entry:
+                  continue
+              header, name = entry.split("\t", 1)
+              mode, kind, sha = header.split()
+              if (mode, kind) == ("160000", "commit"):
+                  rel = f"references/{name}"
+                  url = by_path.get(rel, "")
+                  if (
+                      not re.fullmatch(r"[0-9a-f]{40}", sha)
+                      or not re.fullmatch(r"https://github\.com/Hexalith/[A-Za-z0-9_.-]+\.git", url)
+                  ):
+                      raise RuntimeError(f"unexpected submodule target: {rel} ({url} @ {sha})")
+                  targets.append((root / rel, url, sha))
+
+          if sorted(by_path) != sorted(f"references/{dest.name}" for dest, _, _ in targets):
+              raise RuntimeError("root .gitmodules declarations do not match HEAD:references gitlinks")
+
+          def wants_path(path):
+              if path in ("README.md", ".github/hexalith-docs.json", ".github/hexalith-ci.json"):
+                  return True
+              if path.startswith("docs/") and path.endswith(".md"):
+                  return True
+              return path.startswith("src/") and path.endswith("/README.md")
+
+          def fetch_one(item):
+              dest, url, sha = item
+              if dest.is_symlink() or not dest.resolve().is_relative_to(root / "references"):
+                  raise RuntimeError(f"unsafe submodule path: {dest}")
+              dest.mkdir(parents=True, exist_ok=True)
+              base = ["git", "-C", str(dest), *git_flags]
+              run([*base, "init", "-q"])
+              run([*base, "remote", "add", "origin", url])
+              run([*base, "fetch", "--no-tags", "--depth=1", "--filter=blob:none", "origin", sha])
+              actual = run([*base, "rev-parse", "--verify", "FETCH_HEAD^{commit}"]).strip()
+              if actual != sha:
+                  raise RuntimeError(f"{dest.name}: expected {sha}, got {actual}")
+              entries = run([*base, "ls-tree", "-rz", sha]).split("\0")
+              has_files = any(
+                  entry.startswith(("100644 blob ", "100755 blob ")) and wants_path(entry.split("\t", 1)[1])
+                  for entry in entries if entry
+              )
+              if has_files:
+                  run([*base, "sparse-checkout", "set", "--no-cone", *sparse_patterns])
+                  run([*base, "checkout", "-q", "--detach", sha])
+              return dest.name
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              done = list(pool.map(fetch_one, targets))
+          print(f"Initialized {len(done)} direct reference submodules (sparse blobless).")
+          PY
       - name: Resolve pinned external BmadSkills revision
         id: external-pin
         run: |

@@ -14,7 +14,7 @@ The module registry owns the expected package inventory. Record a release versio
 | Hexalith.CiCd | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
 | Hexalith.Commons | Pending | Pending | Unverified | Pending (12 proposed) | 0 of 12 verified |
 | Hexalith.Conversations | Pending | Pending | Unverified | Pending (5 proposed) | 0 of 5 verified |
-| Hexalith.Docs | Pending | Pending | Unverified | Confirmed (0) | Not applicable |
+| Hexalith.Docs | Pending | Pending | Unverified | Pending (0 proposed) | Pending |
 | Hexalith.EventStore | Pending | Pending | Unverified | Pending (14 proposed) | 0 of 14 verified |
 | Hexalith.Folders | Pending | Pending | Unverified | Pending (6 proposed) | 0 of 6 verified |
 | Hexalith.FrontComposer | Pending | Pending | Unverified | Pending (8 proposed) | 0 of 8 verified |
