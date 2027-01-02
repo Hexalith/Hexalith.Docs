@@ -650,6 +650,57 @@ class VerifyAgentRulesTests(unittest.TestCase):
             self.assertIn("truncated", summary.read_text())
             self.assertEqual([json.loads(r) for r in out.getvalue().splitlines()[:-1]], [f.to_record() for f in records])
 
+    def test_audit_report_credits_approved_reusable_sonar_caller_consistently(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        sample_row = make_row(repo)
+        sample_row["badges"]["sonarKey"] = sonar_key
+        registry = {"modules": [make_row(AI_TOOLS_REPO), make_row(DOCS, ci_owner_target="caller"), sample_row]}
+        pins = {AI_TOOLS_REPO: "a" * 40, DOCS: "c" * 40, repo: "b" * 40}
+        trees = {
+            AI_TOOLS_REPO: make_tree({}),
+            DOCS: make_tree({"README.md": f"{DOCS} description.\n## Quickstart\n### Start here\n"}),
+            repo: make_tree({
+                ".github/workflows/ci.yml": (
+                    "name: CI\n"
+                    "on:\n"
+                    "  push:\n"
+                    "    branches: [main]\n"
+                    "permissions: {}\n"
+                    "jobs:\n"
+                    "  ci:\n"
+                    "    uses: Hexalith/Hexalith.Builds/.github/workflows/ci.yml@v6.28.1\n"
+                    "    permissions:\n"
+                    "      contents: read\n"
+                    "  sonar:\n"
+                    "    needs: ci\n"
+                    "    if: >-\n"
+                    "      ${{ !cancelled() && needs.ci.result == 'success' &&\n"
+                    "          needs.ci.outputs.source-sha == github.sha &&\n"
+                    "          github.event_name == 'push' && github.ref == 'refs/heads/main' }}\n"
+                    "    uses: Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1\n"
+                    "    permissions:\n"
+                    "      contents: read\n"
+                    "      id-token: write\n"
+                    "    with:\n"
+                    "      organization: hexalith-a\n"
+                    f"      project-key: {sonar_key}\n"
+                    "      solution: Hexalith.Sample.slnx\n"
+                ),
+                "README.md": (
+                    f"# {repo}\n\n"
+                    f"{repo} description.\n\n"
+                    f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                    f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)\n\n"
+                    "## Quickstart\n\n"
+                    "### Start here\n"
+                ),
+            }),
+        }
+        report = generate_audit_report(ROOT, registry, pins=pins, trees=trees)
+        self.assertIn(f"| {repo} | `bbbbbbbbbbbb` | 1 | 0 | `ci.yml` | `{sonar_key}` | yes | 0 | 0 |", report)
+        self.assertIn("**Repositories with admitted Sonar workflow step:** 1 of 3", report)
+
 
 if __name__ == "__main__":
     unittest.main()

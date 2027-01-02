@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from docs_paired_check import (
+    APPROVED_SONAR_WORKFLOW_RELEASES,
     Finding,
     TreeResolver,
     check_badges,
@@ -1554,6 +1555,857 @@ class DocsPairedCheckTests(unittest.TestCase):
                 explicit = md.replace("Hello", "You are running a Hexalith quickstart. Extra\nStay in the clone.")
                 findings = check_prompts_and_run_it(DOCS, "README.md", explicit, checked_page=True)
                 self.assertEqual([(f.rule, f.level) for f in findings], [("D-PROMPT", "fail")])
+
+
+BUILDS_V6_28_1_SHA = "53d21932f6253cf6ce6c85e779bed23add91091d"
+BUILDS_V6_28_1_SONAR_WORKFLOW = (
+    "name: Shared SonarQube Cloud analysis\n"
+    "on:\n"
+    "  workflow_call:\n"
+    "    inputs:\n"
+    "      organization:\n"
+    "        type: string\n"
+    "        required: true\n"
+    "      project-key:\n"
+    "        type: string\n"
+    "        required: true\n"
+    "      solution:\n"
+    "        type: string\n"
+    "        required: true\n"
+    "      sonar-region:\n"
+    "        type: string\n"
+    "        default: ''\n"
+    "      job-timeout-minutes:\n"
+    "        type: number\n"
+    "        default: 45\n"
+    "      enabled:\n"
+    "        type: boolean\n"
+    "        default: true\n"
+    "      module-root:\n"
+    "        type: string\n"
+    "        default: ''\n"
+    "permissions: {}\n"
+    "jobs:\n"
+    "  sonar:\n"
+    "    runs-on: ubuntu-latest\n"
+    "    permissions:\n"
+    "      contents: read\n"
+    "      id-token: write\n"
+    "    steps:\n"
+    "      - id: gate\n"
+    "        uses: $/Github/ci-sonar\n"
+    "        with:\n"
+    "          phase: gate\n"
+    "      - id: auth\n"
+    "        if: steps.gate.outputs.run == 'true'\n"
+    "        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0\n"
+    "        with:\n"
+    "          project-key: ${{ inputs.project-key }}\n"
+    "          export-env: false\n"
+    "      - id: end\n"
+    "        if: steps.gate.outputs.run == 'true' && steps.preflight.outputs.run == 'true'\n"
+    "        uses: $/Github/ci-sonar\n"
+    "        with:\n"
+    "          phase: end\n"
+)
+
+
+def make_reusable_sonar_workflow(
+    *,
+    trigger: str = "  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n",
+    ci_uses: str = "Hexalith/Hexalith.Builds/.github/workflows/ci.yml@v6.28.1",
+    ci_if: str | None = None,
+    sonar_uses: str = "Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1",
+    sonar_needs: str | None = "ci",
+    sonar_if: str | None = (
+        ">-\n"
+        "      ${{ !cancelled() && needs.ci.result == 'success' &&\n"
+        "          needs.ci.outputs.source-sha == github.sha &&\n"
+        "          github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+    ),
+    workflow_permissions: str | None = "{}",
+    sonar_permissions: str | None = "      contents: read\n      id-token: write\n",
+    with_lines: tuple[str, ...] = (
+        "organization: hexalith-a",
+        "project-key: Hexalith_Hexalith.Sample",
+        "solution: Hexalith.Sample.slnx",
+    ),
+    sonar_secrets: str | None = None,
+) -> str:
+    lines = ["name: CI", "on:", trigger.rstrip("\n")]
+    if workflow_permissions is not None:
+        lines.append(f"permissions: {workflow_permissions}")
+    lines.append("jobs:")
+    if ci_uses:
+        lines.append("  ci:")
+        if ci_if is not None:
+            lines.append(f"    if: {ci_if}")
+        lines.append(f"    uses: {ci_uses}")
+        lines.append("    permissions:")
+        lines.append("      contents: read")
+    lines.append("  sonar:")
+    if sonar_needs is not None:
+        lines.append(f"    needs: {sonar_needs}")
+    if sonar_if is not None:
+        lines.append(f"    if: {sonar_if}")
+    lines.append(f"    uses: {sonar_uses}")
+    if sonar_permissions is not None:
+        if sonar_permissions.startswith(("{", "read-all", "write-all")):
+            lines.append(f"    permissions: {sonar_permissions}")
+        else:
+            lines.append("    permissions:")
+            lines.append(sonar_permissions.rstrip("\n"))
+    if with_lines:
+        lines.append("    with:")
+        for item in with_lines:
+            lines.append(f"      {item}")
+    if sonar_secrets is not None:
+        if sonar_secrets.startswith(("inherit", "{")):
+            lines.append(f"    secrets: {sonar_secrets}")
+        else:
+            lines.append("    secrets:")
+            lines.append(sonar_secrets.rstrip("\n"))
+    return "\n".join(lines) + "\n"
+
+
+def make_sonar_readme(
+    repo: str,
+    sonar_key: str,
+    *,
+    extra_badges: tuple[str, ...] = (),
+    badge_lines: tuple[str, ...] | None = None,
+    package_id: str | None = None,
+) -> str:
+    if badge_lines is None:
+        badge_lines = (
+            f"[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+            f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+            f"[![Coverage](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=coverage)]"
+            f"(https://sonarcloud.io/summary/new_code?id={sonar_key})",
+        )
+    all_badges = "\n".join((*extra_badges, *badge_lines))
+    pkg_line = f"Uses `{package_id}`.\n" if package_id else ""
+    return (
+        f"# {repo}\n\n"
+        "Sample module description.\n\n"
+        f"{all_badges}\n\n"
+        "## Quickstart\n\n"
+        "### Start here\n\n"
+        f"{pkg_line}"
+    )
+
+
+class ReusableSonarCallerTests(unittest.TestCase):
+    def test_approved_release_constant_matches_v6_28_1_contract(self):
+        self.assertEqual(APPROVED_SONAR_WORKFLOW_RELEASES.get("v6.28.1"), BUILDS_V6_28_1_SHA)
+
+    def test_r6_r7_r8_released_reusable_caller_matches_direct_scan_and_preserves_badge_limit(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {
+            "schemaVersion": 1,
+            "modules": [
+                make_row(repo, package_ids=[repo], workflow="ci.yml", sonar_key=sonar_key),
+                make_row("Hexalith.Builds", workflow="builds-ci.yml", sonar_key="Hexalith_Hexalith.Builds", ci_owner_target="self"),
+            ],
+        }
+        builds_tree = make_tree({".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW})
+        five_badges_readme = make_sonar_readme(
+            repo,
+            sonar_key,
+            package_id=repo,
+            extra_badges=(
+                f"[![CI](https://github.com/Hexalith/{repo}/actions/workflows/ci.yml/badge.svg?branch=main)]"
+                f"(https://github.com/Hexalith/{repo}/actions/workflows/ci.yml)",
+                f"[![License](https://img.shields.io/github/license/Hexalith/{repo})]"
+                f"(https://github.com/Hexalith/{repo}/blob/main/LICENSE)",
+                f"[![NuGet](https://img.shields.io/nuget/v/{repo})]"
+                f"(https://www.nuget.org/packages/{repo})",
+            ),
+        )
+        direct_scan_wf = (
+            "name: CI\n"
+            "on:\n"
+            "  push:\n"
+            "    branches: [main]\n"
+            "  pull_request:\n"
+            "    branches: [main]\n"
+            "jobs:\n"
+            "  scan:\n"
+            "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"
+            "    steps:\n"
+            "      - name: Direct Sonar\n"
+            "        if: success()\n"
+            "        uses: SonarSource/sonarqube-scan-action@v3\n"
+        )
+
+        # Positive matrix: tag pin, SHA pin with trailing comment, optional v6.28.1 inputs,
+        # lowercase repo slug, flow syntax, and direct-scan baseline all produce 0 findings.
+        valid_workflows = {
+            "tag-v6.28.1": make_reusable_sonar_workflow(),
+            "sha-pin-with-comment": make_reusable_sonar_workflow(
+                sonar_uses=f"Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@{BUILDS_V6_28_1_SHA} # v6.28.1",
+            ),
+            "explicit-optional-inputs": make_reusable_sonar_workflow(
+                with_lines=(
+                    "organization: hexalith-a",
+                    f"project-key: {sonar_key}",
+                    "solution: Hexalith.Sample.slnx",
+                    "sonar-region: eu",
+                    "job-timeout-minutes: 60",
+                    "enabled: true",
+                    "module-root: ''",
+                ),
+            ),
+            "lowercase-repo-quoted-uses": make_reusable_sonar_workflow(
+                sonar_uses='"hexalith/hexalith.builds/.github/workflows/sonar.yml@v6.28.1"',
+                sonar_permissions="{ contents: read, id-token: write }",
+            ),
+            "direct-scan-comparison": direct_scan_wf,
+        }
+        for label, workflow_yaml in valid_workflows.items():
+            with self.subTest(case=label):
+                sample_tree = make_tree({
+                    "LICENSE": "MIT\n",
+                    ".github/workflows/ci.yml": workflow_yaml,
+                    "README.md": five_badges_readme,
+                })
+                findings, suppressed, _ = run_paired_check(
+                    ROOT,
+                    registry,
+                    repos=[repo],
+                    mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: sample_tree, "Hexalith.Builds": builds_tree},
+                )
+                self.assertEqual(findings, [])
+                self.assertEqual(suppressed, 0)
+
+        # Adding a 6th badge alongside valid reusable Sonar badges still trips the 5-badge D-BADGE limit.
+        six_badges_readme = make_sonar_readme(
+            repo,
+            sonar_key,
+            package_id=repo,
+            extra_badges=(
+                f"[![CI](https://github.com/Hexalith/{repo}/actions/workflows/ci.yml/badge.svg?branch=main)]"
+                f"(https://github.com/Hexalith/{repo}/actions/workflows/ci.yml)",
+                f"[![License](https://img.shields.io/github/license/Hexalith/{repo})]"
+                f"(https://github.com/Hexalith/{repo}/blob/main/LICENSE)",
+                f"[![NuGet](https://img.shields.io/nuget/v/{repo})]"
+                f"(https://www.nuget.org/packages/{repo})",
+                f"[![NuGet2](https://img.shields.io/nuget/v/{repo})]"
+                f"(https://www.nuget.org/packages/{repo})",
+            ),
+        )
+        over_limit_tree = make_tree({
+            "LICENSE": "MIT\n",
+            ".github/workflows/ci.yml": make_reusable_sonar_workflow(),
+            "README.md": six_badges_readme,
+        })
+        findings, _, _ = run_paired_check(
+            ROOT,
+            registry,
+            repos=[repo],
+            mode="fail",
+            pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+            trees={repo: over_limit_tree, "Hexalith.Builds": builds_tree},
+        )
+        self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")])
+        self.assertIn("at most five", findings[0].hint)
+
+        # Hexalith.Builds itself invoking ./.github/workflows/sonar.yml at approved v6.28.1 SHA passes,
+        # while an unapproved Builds SHA is rejected.
+        builds_self_ci = make_reusable_sonar_workflow(
+            ci_uses="./.github/workflows/ci.yml",
+            sonar_uses="./.github/workflows/sonar.yml",
+            with_lines=(
+                "organization: hexalith-a",
+                "project-key: Hexalith_Hexalith.Builds",
+                "solution: Hexalith.Builds.slnx",
+            ),
+        )
+        builds_self_tree = make_tree({
+            ".github/workflows/builds-ci.yml": builds_self_ci,
+            ".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW,
+            "README.md": make_sonar_readme("Hexalith.Builds", "Hexalith_Hexalith.Builds"),
+        })
+        findings_ok, _, _ = run_paired_check(
+            ROOT,
+            registry,
+            repos=["Hexalith.Builds"],
+            mode="fail",
+            pins={"Hexalith.Builds": BUILDS_V6_28_1_SHA},
+            trees={"Hexalith.Builds": builds_self_tree},
+        )
+        self.assertEqual(findings_ok, [])
+        findings_unapproved, _, _ = run_paired_check(
+            ROOT,
+            registry,
+            repos=["Hexalith.Builds"],
+            mode="fail",
+            pins={"Hexalith.Builds": "1" * 40},
+            trees={"Hexalith.Builds": builds_self_tree},
+        )
+        self.assertEqual([(f.rule, f.level) for f in findings_unapproved], [("D-BADGE", "fail")] * 2)
+
+    def test_r8_r9_single_input_mutations_reject_reusable_caller(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=sonar_key)]}
+        builds_tree = make_tree({".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW})
+        readme = make_sonar_readme(repo, sonar_key)
+
+        bad_workflows: list[tuple[str, str]] = [
+            # Unrelated callers.
+            ("other-org", make_reusable_sonar_workflow(
+                sonar_uses="OtherOrg/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1")),
+            ("other-repo", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/OtherRepo/.github/workflows/sonar.yml@v6.28.1")),
+            ("wrong-workflow-file", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/ci.yml@v6.28.1")),
+            ("wrong-path-case", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/Sonar.yml@v6.28.1")),
+            ("local-workflow-outside-builds", make_reusable_sonar_workflow(
+                sonar_uses="./.github/workflows/sonar.yml")),
+            ("caller-smuggled-in-step-uses", (
+                "name: CI\non:\n  push:\n    branches: [main]\njobs:\n  s:\n    steps:\n"
+                "      - uses: Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1\n"
+            )),
+            # Unresolved or unapproved pins.
+            ("floating-main", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@main")),
+            ("floating-v6", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6")),
+            ("floating-v6.28", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28")),
+            ("pre-qualification-v6.28.0", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.0")),
+            ("pre-sonar-v6.27.3", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.27.3")),
+            ("unknown-tag", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v9.9.9")),
+            ("wrong-tag-case", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@V6.28.1")),
+            ("refs-tags-prefix", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@refs/tags/v6.28.1")),
+            ("short-sha", make_reusable_sonar_workflow(
+                sonar_uses=f"Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@{BUILDS_V6_28_1_SHA[:7]}")),
+            ("uppercase-sha", make_reusable_sonar_workflow(
+                sonar_uses=f"Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@{BUILDS_V6_28_1_SHA.upper()}")),
+            ("unapproved-sha", make_reusable_sonar_workflow(
+                sonar_uses="Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@7aba23ebf89913d35fc4d7b4c376f09729fadac9")),
+            # Non-push / non-default-branch triggers.
+            ("pr-only-trigger", make_reusable_sonar_workflow(
+                trigger="  pull_request:\n    branches: [main]\n")),
+            ("dispatch-only-trigger", make_reusable_sonar_workflow(
+                trigger="  workflow_dispatch:\n")),
+            ("non-main-push-trigger", make_reusable_sonar_workflow(
+                trigger="  push:\n    branches: [develop]\n")),
+            # Disabled or invalid `enabled` / `module-root` / inputs / secrets / permissions.
+            ("enabled-false", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: false"))),
+            ("enabled-quoted-false", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: 'false'"))),
+            ("enabled-quoted-true-rejected", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: 'true'"))),
+            ("enabled-int-1-rejected", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: 1"))),
+            ("enabled-yaml11-yes-rejected", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: yes"))),
+            ("enabled-dynamic-expr", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "enabled: ${{ vars.SONAR_ENABLED }}"))),
+            ("non-empty-module-root", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "module-root: Samples/Hexalith.Sample"))),
+            ("wrong-project-key", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", "project-key: Hexalith_Hexalith.Other", "solution: Hexalith.Sample.slnx"))),
+            ("wrong-project-key-case", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key.lower()}", "solution: Hexalith.Sample.slnx"))),
+            ("missing-project-key", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", "solution: Hexalith.Sample.slnx"))),
+            ("missing-organization", make_reusable_sonar_workflow(with_lines=(
+                f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx"))),
+            ("missing-solution", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}"))),
+            ("legacy-sln-solution", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.sln"))),
+            ("traversal-solution", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: ../Hexalith.Sample.slnx"))),
+            ("invalid-sonar-region", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "sonar-region: jp"))),
+            ("zero-timeout", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "job-timeout-minutes: 0"))),
+            ("over-max-timeout", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "job-timeout-minutes: 361"))),
+            ("bool-timeout", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "job-timeout-minutes: true"))),
+            ("quoted-timeout", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "job-timeout-minutes: '45'"))),
+            ("unknown-with-input", make_reusable_sonar_workflow(with_lines=(
+                "organization: hexalith-a", f"project-key: {sonar_key}", "solution: Hexalith.Sample.slnx", "extra: value"))),
+            ("missing-id-token-perm", make_reusable_sonar_workflow(
+                sonar_permissions="      contents: read\n")),
+            ("read-id-token-perm", make_reusable_sonar_workflow(
+                sonar_permissions="      contents: read\n      id-token: read\n")),
+            ("missing-contents-perm", make_reusable_sonar_workflow(
+                sonar_permissions="      id-token: write\n")),
+            ("empty-inherited-perms", make_reusable_sonar_workflow(
+                workflow_permissions="{}", sonar_permissions=None)),
+            ("omitted-perms-everywhere", make_reusable_sonar_workflow(
+                workflow_permissions=None, sonar_permissions=None)),
+            ("write-all-perm-rejected", make_reusable_sonar_workflow(
+                sonar_permissions="write-all")),
+            ("named-secrets-rejected", make_reusable_sonar_workflow(
+                sonar_secrets="      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}\n")),
+            ("inherit-secrets-rejected", make_reusable_sonar_workflow(
+                sonar_secrets="inherit")),
+            # Blocked job `if:` conditions even with push trigger declared!
+            ("if-pr-only", make_reusable_sonar_workflow(sonar_if="github.event_name == 'pull_request'")),
+            ("if-not-push", make_reusable_sonar_workflow(sonar_if="github.event_name != 'push'")),
+            ("if-negated-push", make_reusable_sonar_workflow(sonar_if="!(github.event_name == 'push')")),
+            ("if-develop-ref", make_reusable_sonar_workflow(
+                sonar_if="github.event_name == 'push' && github.ref == 'refs/heads/develop'")),
+            ("if-not-main-ref", make_reusable_sonar_workflow(sonar_if="github.ref != 'refs/heads/main'")),
+            ("if-tag-ref-type", make_reusable_sonar_workflow(sonar_if="github.ref_type == 'tag'")),
+            ("if-starts-with-tags", make_reusable_sonar_workflow(sonar_if="startsWith(github.ref, 'refs/tags/')")),
+            ("if-base-ref-main", make_reusable_sonar_workflow(sonar_if="github.base_ref == 'main'")),
+            ("if-pr-object-present", make_reusable_sonar_workflow(sonar_if="github.event.pull_request != null")),
+            ("if-fork-true", make_reusable_sonar_workflow(sonar_if="github.event.repository.fork == true")),
+            ("if-literal-false", make_reusable_sonar_workflow(sonar_if="false")),
+            ("if-expr-false", make_reusable_sonar_workflow(sonar_if="${{ false }}")),
+            ("if-empty-string", make_reusable_sonar_workflow(sonar_if='""')),
+            ("if-failure-fn", make_reusable_sonar_workflow(sonar_if="failure()")),
+            ("if-cancelled-fn", make_reusable_sonar_workflow(sonar_if="cancelled()")),
+            ("if-unknown-var", make_reusable_sonar_workflow(sonar_if="vars.ENABLE_SONAR == 'true'")),
+            ("if-dispatch-input", make_reusable_sonar_workflow(sonar_if="inputs.run_sonar == true")),
+            ("if-wrong-repo", make_reusable_sonar_workflow(sonar_if="github.repository == 'Hexalith/Other'")),
+            # Upstream `needs` gating failures.
+            ("upstream-ci-pr-only", make_reusable_sonar_workflow(
+                ci_if="github.event_name == 'pull_request'")),
+            ("upstream-ci-pr-only-implicit-success", make_reusable_sonar_workflow(
+                ci_if="github.event_name == 'pull_request'",
+                sonar_if="github.event_name == 'push' && github.ref == 'refs/heads/main'")),
+            ("upstream-ci-missing-source-sha", make_reusable_sonar_workflow(
+                ci_uses="OtherOrg/Other/.github/workflows/ci.yml@v1")),
+            ("upstream-ci-floating-pin", make_reusable_sonar_workflow(
+                ci_uses="Hexalith/Hexalith.Builds/.github/workflows/ci.yml@main")),
+            ("missing-needs-target", make_reusable_sonar_workflow(
+                sonar_needs="nonexistent",
+                sonar_if="github.event_name == 'push'")),
+        ]
+
+        for label, workflow_yaml in bad_workflows:
+            with self.subTest(case=label):
+                sample_tree = make_tree({
+                    ".github/workflows/ci.yml": workflow_yaml,
+                    "README.md": readme,
+                })
+                findings, _, _ = run_paired_check(
+                    ROOT,
+                    registry,
+                    repos=[repo],
+                    mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: sample_tree, "Hexalith.Builds": builds_tree},
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+        # Even with an approved SHA, a pinned Builds tree lacking or breaking sonar.yml fails closed.
+        for label, bad_builds_files in (
+            ("builds-missing-sonar-yml", {".github/workflows/ci.yml": "on: workflow_call\n"}),
+            ("builds-sonar-missing-workflow-call", {".github/workflows/sonar.yml": "on: push\njobs:\n  sonar:\n    steps:\n      - run: sonar-scanner\n"}),
+            ("builds-sonar-missing-project-key-input", {
+                ".github/workflows/sonar.yml": (
+                    "on:\n  workflow_call:\n    inputs:\n      organization:\n        type: string\n"
+                    "jobs:\n  sonar:\n    steps:\n      - uses: $/Github/ci-sonar\n"
+                    "      - uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad\n"
+                ),
+            }),
+            ("builds-sonar-blocked-job", {
+                ".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW.replace(
+                    "    runs-on: ubuntu-latest\n", "    if: false\n    runs-on: ubuntu-latest\n",
+                ),
+            }),
+        ):
+            with self.subTest(case=label):
+                sample_tree = make_tree({
+                    ".github/workflows/ci.yml": make_reusable_sonar_workflow(),
+                    "README.md": readme,
+                })
+                findings, _, _ = run_paired_check(
+                    ROOT,
+                    registry,
+                    repos=[repo],
+                    mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: sample_tree, "Hexalith.Builds": make_tree(bad_builds_files)},
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+    def test_r9_direct_scan_job_and_step_conditions_withhold_credit_on_push(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=sonar_key)]}
+        readme = make_sonar_readme(repo, sonar_key)
+
+        blocked_direct_workflows = {
+            "job-pr-only": (
+                "on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    if: github.event_name == 'pull_request'\n    steps:\n"
+                "      - uses: SonarSource/sonarcloud-github-action@v3\n"
+            ),
+            "job-false-step-always": (
+                "on:\n  push:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    if: false\n    steps:\n"
+                "      - if: always()\n        run: dotnet sonarscanner begin\n"
+            ),
+            "step-pr-only-before-uses": (
+                "on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    steps:\n"
+                "      - if: github.event_name == 'pull_request'\n"
+                "        uses: SonarSource/sonarcloud-github-action@v3\n"
+            ),
+            "step-pr-only-after-run": (
+                "on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    steps:\n"
+                "      - run: dotnet sonarscanner begin\n"
+                "        if: github.event_name == 'pull_request'\n"
+            ),
+            "step-flow-mapping-false": (
+                "on:\n  push:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    steps:\n"
+                "      - { uses: SonarSource/sonarcloud-github-action@v3, if: false }\n"
+            ),
+            "step-failure-only": (
+                "on:\n  push:\n    branches: [main]\n"
+                "jobs:\n  scan:\n    steps:\n"
+                "      - if: failure()\n        run: sonar-scanner\n"
+            ),
+            "direct-job-needs-pr-only-job": (
+                "on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n"
+                "jobs:\n  pr_check:\n    if: github.event_name == 'pull_request'\n    steps:\n      - run: echo pr\n"
+                "  scan:\n    needs: pr_check\n    steps:\n      - run: dotnet sonarscanner begin\n"
+            ),
+        }
+        for label, wf in blocked_direct_workflows.items():
+            with self.subTest(case=label):
+                tree = make_tree({".github/workflows/ci.yml": wf, "README.md": readme})
+                self.assertFalse(has_admitted_sonar_workflow(tree, sonar_key=sonar_key, repo_name=repo))
+                findings, _, _ = run_paired_check(
+                    ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: tree}
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+    def test_r6_r7_r9_badge_key_link_metric_failures_remain_unsuppressible_in_warn_and_fail(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        valid_wf = make_reusable_sonar_workflow()
+        builds_tree = make_tree({".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW})
+        attempted_suppression = json.dumps({
+            "mode": "fail",
+            "profile": "module",
+            "suppressions": [{
+                "file": "README.md",
+                "rule": "D-BADGE",
+                "match": sonar_key,
+                "reason": "Attempted badge suppression must always fail",
+            }],
+        })
+
+        cases: list[tuple[str, str | None, str, str]] = [
+            (
+                "missing-registry-sonar-key",
+                None,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "registry sets sonarKey",
+            ),
+            (
+                "wrong-project-in-image",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project=Hexalith_Other&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "exact registry sonarKey",
+            ),
+            (
+                "duplicate-project-query-param",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&project=Hexalith_Other&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "exact registry sonarKey",
+            ),
+            (
+                "non-main-branch-in-image",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status&branch=develop)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "default branch (main)",
+            ),
+            (
+                "pull-request-param-in-image",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status&pullRequest=42)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "alert_status",
+            ),
+            (
+                "token-param-in-image",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status&token=leaked)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "alert_status",
+            ),
+            (
+                "non-measure-sonar-image-endpoint",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/images/project_badges/sonarcloud-black.svg?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "measure badge endpoint",
+            ),
+            (
+                "wrong-project-in-link",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                "(https://sonarcloud.io/dashboard?id=Hexalith_Other&branch=main)",
+                "https://sonarcloud.io",
+            ),
+            (
+                "non-main-branch-in-link",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=develop)",
+                "https://sonarcloud.io",
+            ),
+            (
+                "pull-request-in-link",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&pullRequest=12)",
+                "https://sonarcloud.io",
+            ),
+            (
+                "disallowed-sonar-link-path",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status)]"
+                f"(https://sonarcloud.io/organizations/hexalith-a/projects?id={sonar_key})",
+                "https://sonarcloud.io",
+            ),
+            (
+                "unsupported-metric-bugs",
+                sonar_key,
+                f"[![Bugs](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=bugs)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "alert_status",
+            ),
+            (
+                "uppercase-metric-rejected",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=ALERT_STATUS)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "alert_status",
+            ),
+            (
+                "duplicate-metric-param",
+                sonar_key,
+                f"[![QG](https://sonarcloud.io/api/project_badges/measure?project={sonar_key}&metric=alert_status&metric=bugs)]"
+                f"(https://sonarcloud.io/dashboard?id={sonar_key}&branch=main)",
+                "alert_status",
+            ),
+        ]
+
+        for label, reg_key, badge_md, expected_hint in cases:
+            with self.subTest(case=label):
+                registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=reg_key)]}
+                tree = make_tree({
+                    ".github/hexalith-docs.json": attempted_suppression,
+                    ".github/workflows/ci.yml": valid_wf,
+                    "README.md": make_sonar_readme(repo, sonar_key, badge_lines=(badge_md,)),
+                })
+                for mode, expect_fail in (("warn", False), ("fail", True)):
+                    findings, suppressed, modes = run_paired_check(
+                        ROOT,
+                        registry,
+                        repos=[repo],
+                        mode=mode,
+                        pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                        trees={repo: tree, "Hexalith.Builds": builds_tree},
+                    )
+                    self.assertEqual(suppressed, 0)
+                    self.assertEqual(
+                        sorted((f.rule, f.level) for f in findings),
+                        [("D-BADGE", "fail"), ("D-ENFORCEMENT", "fail")],
+                    )
+                    badge_finding = next(f for f in findings if f.rule == "D-BADGE")
+                    self.assertIn(expected_hint, badge_finding.hint)
+                    self.assertEqual(should_fail(findings, mode, modes), expect_fail)
+
+    def test_cli_entry_point_warn_vs_fail_with_reusable_sonar_caller_and_suppression(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=sonar_key)]}
+        bad_tree = make_tree({
+            ".github/hexalith-docs.json": json.dumps({
+                "mode": "fail",
+                "profile": "module",
+                "suppressions": [{
+                    "file": "README.md",
+                    "rule": "D-BADGE",
+                    "match": sonar_key,
+                    "reason": "Forbidden badge suppression",
+                }],
+            }),
+            ".github/workflows/ci.yml": make_reusable_sonar_workflow(
+                sonar_if="github.event_name == 'pull_request'",
+            ),
+            "README.md": make_sonar_readme(repo, sonar_key),
+        })
+        with tempfile.TemporaryDirectory() as tmp:
+            reg_path = Path(tmp) / "registry.json"
+            reg_path.write_text(json.dumps(registry), encoding="utf-8")
+            with (
+                patch("docs_paired_check.source_pins", return_value={repo: "a" * 40, DOCS: "b" * 40}),
+                patch("docs_paired_check.docs_inputs", return_value=(registry, bad_tree)),
+                patch("docs_paired_check.open_tree", return_value=bad_tree),
+            ):
+                for mode, expected_rc in (("warn", 0), ("fail", 1), ("config", 1)):
+                    buf = io.StringIO()
+                    with redirect_stdout(buf):
+                        rc = main(["--registry", str(reg_path), "--repo", repo, "--mode", mode])
+                    self.assertEqual(rc, expected_rc)
+                    lines = buf.getvalue().splitlines()
+                    records = [json.loads(line) for line in lines[:-1]]
+                    self.assertEqual(
+                        sorted((r["rule"], r["level"]) for r in records),
+                        [("D-BADGE", "fail"), ("D-BADGE", "fail"), ("D-ENFORCEMENT", "fail")],
+                    )
+                    self.assertIn("0 suppressed", lines[-1])
+
+    def test_review_regressions_dynamic_outputs_wildcards_regions_workflow_call_inputs_and_yaml(self):
+        repo = "Hexalith.Sample"
+        sonar_key = f"Hexalith_{repo}"
+        registry = {"schemaVersion": 1, "modules": [make_row(repo, sonar_key=sonar_key)]}
+        builds_tree = make_tree({".github/workflows/sonar.yml": BUILDS_V6_28_1_SONAR_WORKFLOW})
+        readme = make_sonar_readme(repo, sonar_key)
+
+        # Finding 2: Dynamic upstream outputs and unmodeled reusable workflow outputs must fail closed (_UNKNOWN),
+        # never defaulting to "" and falsely admitting negated guards.
+        dynamic_output_cases = {
+            "builds-ci-unmodeled-solution-output": make_reusable_sonar_workflow(
+                sonar_if="github.event_name == 'push' && needs.ci.outputs.solution != 'none'",
+            ),
+            "regular-job-dynamic-skip-output": (
+                "name: CI\non:\n  push:\n    branches: [main]\npermissions: {}\njobs:\n"
+                "  gate:\n    runs-on: ubuntu-latest\n    outputs:\n"
+                "      skip: ${{ steps.check.outputs.skip }}\n    steps:\n      - run: echo hi\n"
+                "  sonar:\n    needs: gate\n    if: needs.gate.outputs.skip != 'true'\n"
+                "    uses: Hexalith/Hexalith.Builds/.github/workflows/sonar.yml@v6.28.1\n"
+                "    permissions:\n      contents: read\n      id-token: write\n"
+                f"    with:\n      organization: hexalith-a\n      project-key: {sonar_key}\n"
+                "      solution: Hexalith.Sample.slnx\n"
+            ),
+            "regular-job-negated-dynamic-output": (
+                "name: CI\non:\n  push:\n    branches: [main]\njobs:\n"
+                "  gate:\n    runs-on: ubuntu-latest\n    outputs:\n"
+                "      skip: ${{ steps.check.outputs.skip }}\n    steps:\n      - run: echo hi\n"
+                "  scan:\n    needs: gate\n    steps:\n"
+                "      - if: \"!needs.gate.outputs.skip\"\n"
+                "        uses: SonarSource/sonarcloud-github-action@v3\n"
+            ),
+            "other-reusable-job-unmodeled-output": make_reusable_sonar_workflow(
+                ci_uses="OtherOrg/Other/.github/workflows/ci.yml@v1",
+                sonar_if="github.event_name == 'push' && needs.ci.outputs.skip != 'true'",
+            ),
+        }
+        for label, wf in dynamic_output_cases.items():
+            with self.subTest(case=label):
+                tree = make_tree({".github/workflows/ci.yml": wf, "README.md": readme})
+                findings, _, _ = run_paired_check(
+                    ROOT, registry, repos=[repo], mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: tree, "Hexalith.Builds": builds_tree},
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+        # Finding 3: Wildcard object filters (needs.*, inputs.*) must never collide with internal fallback keys.
+        wildcard_cases = {
+            "needs-wildcard-skipped-bypass": make_reusable_sonar_workflow(
+                ci_if="github.event_name == 'pull_request'",
+                sonar_if="always() && !contains(needs.*.result, 'skipped')",
+            ),
+            "inputs-wildcard-negation": make_reusable_sonar_workflow(
+                sonar_if="github.event_name == 'push' && !inputs.*",
+            ),
+        }
+        for label, wf in wildcard_cases.items():
+            with self.subTest(case=label):
+                tree = make_tree({".github/workflows/ci.yml": wf, "README.md": readme})
+                findings, _, _ = run_paired_check(
+                    ROOT, registry, repos=[repo], mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: tree, "Hexalith.Builds": builds_tree},
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+        # Finding 4: Non-sonarcloud.io regions (us, au) must not earn credit for https://sonarcloud.io badges.
+        for non_eu_region in ("us", "au"):
+            with self.subTest(region=non_eu_region):
+                wf = make_reusable_sonar_workflow(with_lines=(
+                    "organization: hexalith-a",
+                    f"project-key: {sonar_key}",
+                    "solution: Hexalith.Sample.slnx",
+                    f"sonar-region: {non_eu_region}",
+                ))
+                tree = make_tree({".github/workflows/ci.yml": wf, "README.md": readme})
+                findings, _, _ = run_paired_check(
+                    ROOT, registry, repos=[repo], mode="fail",
+                    pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+                    trees={repo: tree, "Hexalith.Builds": builds_tree},
+                )
+                self.assertEqual([(f.rule, f.level) for f in findings], [("D-BADGE", "fail")] * 2)
+
+        # Finding 5: Valid workflow_call sonar.yml gating job/step on inputs.enabled must validate cleanly.
+        gated_sonar_yml = BUILDS_V6_28_1_SONAR_WORKFLOW.replace(
+            "    runs-on: ubuntu-latest\n",
+            "    if: inputs.enabled\n    runs-on: ubuntu-latest\n",
+        ).replace(
+            "        if: steps.gate.outputs.run == 'true'\n",
+            "        if: inputs.enabled && steps.gate.outputs.run == 'true'\n",
+        )
+        gated_builds_tree = make_tree({".github/workflows/sonar.yml": gated_sonar_yml})
+        sample_tree = make_tree({".github/workflows/ci.yml": make_reusable_sonar_workflow(), "README.md": readme})
+        findings, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail",
+            pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+            trees={repo: sample_tree, "Hexalith.Builds": gated_builds_tree},
+        )
+        self.assertEqual(findings, [])
+
+        # Finding 6: Zero-offset block sequences under skipped job keys and compact JSON flow mappings must work.
+        zero_offset_direct = (
+            "on: push\n"
+            "jobs:\n"
+            "  scan:\n"
+            "    runs-on:\n"
+            "    - self-hosted\n"
+            "    - linux\n"
+            "    steps:\n"
+            "    - uses: SonarSource/sonarcloud-github-action@v3\n"
+        )
+        zero_offset_tree = make_tree({".github/workflows/ci.yml": zero_offset_direct, "README.md": readme})
+        findings_direct, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail", pins={repo: "a" * 40}, trees={repo: zero_offset_tree}
+        )
+        self.assertEqual(findings_direct, [])
+
+        compact_json_perms_wf = make_reusable_sonar_workflow(
+            sonar_permissions='{"contents":"read","id-token":"write"}',
+        )
+        compact_tree = make_tree({".github/workflows/ci.yml": compact_json_perms_wf, "README.md": readme})
+        findings_compact, _, _ = run_paired_check(
+            ROOT, registry, repos=[repo], mode="fail",
+            pins={repo: "a" * 40, "Hexalith.Builds": BUILDS_V6_28_1_SHA},
+            trees={repo: compact_tree, "Hexalith.Builds": builds_tree},
+        )
+        self.assertEqual(findings_compact, [])
 
 
 if __name__ == "__main__":

@@ -787,7 +787,13 @@ def generate_audit_report(
         readme = tree.read("README.md") if "README.md" in tree.files else ""
         badge_count = len(extract_badges(readme))
         badge_total_images += badge_count
-        sonar_admitted = has_admitted_sonar_workflow(tree)
+        raw_sonar_key = row["badges"]["sonarKey"]
+        sonar_admitted = has_admitted_sonar_workflow(
+            tree,
+            sonar_key=raw_sonar_key if isinstance(raw_sonar_key, str) else None,
+            repo_name=name,
+            resolver=resolver,
+        )
         if sonar_admitted:
             sonar_admitted_repos += 1
         b_findings = badge_by_repo[name]
@@ -795,7 +801,7 @@ def generate_audit_report(
             repos_with_badge_findings += 1
         v_findings = vocab_by_repo[name]
         p_findings = prompt_by_repo[name]
-        sonar_key = row["badges"]["sonarKey"] or "none"
+        sonar_key = raw_sonar_key or "none"
         wf = row["badges"]["workflow"] or "none"
         signal_rows.append(
             f"| {name} | `{rev[:12]}` | {badge_count} | {b_findings} | `{wf}` | `{sonar_key}` | "
