@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -234,9 +235,8 @@ def run_lychee(
     return broken, version_text
 
 
-def fetch_default_branch_sha(repo_name: str, *, token: str | None = None, timeout: int = 15) -> str:
-    """Query GitHub API for the live main branch commit SHA of Hexalith/<repo_name>."""
-    url = f"https://api.github.com/repos/Hexalith/{repo_name}/git/ref/heads/main"
+def repository_data(path: str, token: str | None, timeout: int = 15) -> dict:
+    url = f"https://api.github.com/repos/Hexalith/{path}"
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "Hexalith-Docs-Live-Link-Check",
@@ -244,12 +244,53 @@ def fetch_default_branch_sha(repo_name: str, *, token: str | None = None, timeou
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = Request(url, headers=headers)
-    with urlopen(req, timeout=timeout) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    sha = payload.get("object", {}).get("sha")
+    try:
+        with urlopen(req, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPException as error:
+        raise ValueError(f"incomplete GitHub API response for {path}") from error
+    if not isinstance(payload, dict):
+        raise ValueError(f"unexpected GitHub API response for {path}")
+    return payload
+
+
+def fetch_default_branch_sha(repo_name: str, *, token: str | None = None, timeout: int = 15) -> str:
+    """Query GitHub API for the live main branch commit SHA of Hexalith/<repo_name>."""
+    payload = repository_data(f"{repo_name}/git/ref/heads/main", token, timeout)
+    obj = payload.get("object")
+    sha = obj.get("sha") if isinstance(obj, dict) else None
     if not isinstance(sha, str) or len(sha) != 40:
         raise ValueError(f"unexpected GitHub API response for {repo_name}")
     return sha
+
+
+def check_about(rows, token: str | None = None) -> dict[str, str]:
+    """Compare public metadata without copying remote text into the weekly issue."""
+    results = {}
+    for row in rows:
+        name = row["name"]
+        if row["descriptionStatus"] != "confirmed" or row["categoryStatus"] != "confirmed":
+            results[name] = "awaiting confirmation"
+            continue
+        try:
+            data = repository_data(name, token)
+        except (OSError, ValueError):
+            results[name] = "unverified"
+            continue
+        topics = data.get("topics")
+        if (data.get("full_name") != f"Hexalith/{name}" or "description" not in data
+                or not isinstance(topics, list) or not all(isinstance(t, str) for t in topics)):
+            results[name] = "unverified"
+            continue
+        differences = []
+        if data["description"] != row["description"]:
+            differences.append("description")
+        category = f"hexalith-{row['category']}-module"
+        categories = {"hexalith-technical-module", "hexalith-business-module"}.intersection(topics)
+        if "hexalith" not in topics or categories != {category}:
+            differences.append("topics")
+        results[name] = ", ".join(differences) or "aligned"
+    return results
 
 
 def check_pin_drift(
@@ -284,6 +325,7 @@ def format_markdown_report(
     drift: list[DriftEntry] | None,
     suppressions_by_repo: dict[str, int],
     lychee_version: str | None = None,
+    about: dict[str, str] | None = None,
 ) -> str:
     """Format the live-link check results as a Markdown report for a pinned GitHub issue."""
     total_suppressions = sum(suppressions_by_repo.values())
@@ -328,6 +370,11 @@ def format_markdown_report(
             live_cell = f"`{item.live_sha}`" if item.live_sha else "—"
             safe_status = item.status.replace("|", "\\|").replace("\n", " ")
             lines.append(f"| {item.repository} | `{item.pinned_sha}` | {live_cell} | {safe_status} |")
+
+    if about is not None:
+        lines.extend(["", "## About descriptions and topics", "",
+                      "| Repository | Differences or status |", "| --- | --- |"])
+        lines.extend(f"| {name} | {status} |" for name, status in sorted(about.items()))
 
     lines.extend(["", "## Active suppressions", ""])
     nonzero = [(repo, count) for repo, count in sorted(suppressions_by_repo.items()) if count]
@@ -412,7 +459,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="extract and print deduplicated URLs offline")
     parser.add_argument("--include-fragments", action="store_true", help="preserve and check URL fragments")
     parser.add_argument("--lychee", default="lychee", help="path to lychee v0.24.2 executable")
-    parser.add_argument("--skip-drift", action="store_true", help="skip live default-branch pin drift queries")
+    parser.add_argument("--skip-drift", action="store_true", help="skip live pin and About metadata queries")
     parser.add_argument("--output", type=Path, help="write Markdown report to this path")
     parser.add_argument("--summary", type=Path, help="append Markdown report to this summary file")
     parser.add_argument("--update-issue", help="update or create the pinned report issue in owner/repo")
@@ -449,8 +496,10 @@ def main(argv: list[str] | None = None) -> int:
         broken, version_text = run_lychee(url_map, lychee_bin=args.lychee, include_fragments=args.include_fragments)
         token = os.environ.get("GITHUB_TOKEN")
         drift = None
+        about = None
         if args.weekly and not args.skip_drift:
             drift = check_pin_drift(selected, pins, token=token)
+            about = check_about([row for row in registry["modules"] if row["name"] in selected], token)
 
         title = args.issue_title if args.weekly else f"Live-link check ({', '.join(selected)})"
         report = format_markdown_report(
@@ -461,6 +510,7 @@ def main(argv: list[str] | None = None) -> int:
             unique_url_count=len(url_map),
             broken=broken,
             drift=drift,
+            about=about,
             suppressions_by_repo=suppressions_by_repo,
             lychee_version=version_text,
         )

@@ -17,6 +17,7 @@ DOCS_CHECKERS = (
     "scripts/check_output.py",
     "scripts/calibrate_planning.py",
     "scripts/live_link_check.py",
+    "scripts/render_organization.py",
     "scripts/verify_published_readmes.py",
     "scripts/verify_readme_samples.py",
     "scripts/verify_agent_rules.py",

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ from live_link_check import (
     BrokenLink,
     DriftEntry,
     LinkSource,
+    check_about,
     check_pin_drift,
     clean_external_url,
     collect_external_urls,
@@ -33,6 +35,34 @@ def make_tree(files: dict[str, str]) -> GitTree:
 
 
 class LiveLinkCheckTests(unittest.TestCase):
+    def test_partial_github_responses_leave_metadata_and_pin_unverified(self):
+        row = dict(name="Hexalith.Alpha", descriptionStatus="confirmed", categoryStatus="confirmed")
+        with patch("live_link_check.urlopen") as api:
+            api.return_value.__enter__.return_value.read.side_effect = IncompleteRead(b"{")
+            self.assertEqual(check_about([row]), {"Hexalith.Alpha": "unverified"})
+            pin, = check_pin_drift(["Hexalith.Alpha"], {"Hexalith.Alpha": "a" * 40})
+            self.assertTrue(pin.status.startswith("error:"))
+
+    def test_about_compares_confirmed_text_and_one_category_without_publishing_remote_text(self):
+        row = dict(name="Hexalith.Alpha", description="A module.", descriptionStatus="confirmed",
+                   category="business", categoryStatus="confirmed")
+        live = dict(full_name="Hexalith/Hexalith.Alpha", description="A module.",
+                    topics=["other", "hexalith", "hexalith-business-module"])
+        for changes, expected in [
+                ({}, "aligned"), ({"description": "A module. "}, "description"),
+                ({"topics": ["hexalith"]}, "topics"),
+                ({"topics": [*live["topics"], "hexalith-technical-module"]}, "topics"),
+                ({"description": None, "topics": []}, "description, topics"),
+                ({"topics": None}, "unverified"), ({"full_name": "other/repo"}, "unverified")]:
+            with self.subTest(changes=changes), patch("live_link_check.urlopen", return_value=io.BytesIO(
+                    json.dumps(live | changes).encode())):
+                self.assertEqual(check_about([row]), {"Hexalith.Alpha": expected})
+        with patch("live_link_check.urlopen", side_effect=OSError("offline")) as api:
+            for key in ("descriptionStatus", "categoryStatus"):
+                self.assertEqual(check_about([row | {key: "proposed"}]), {"Hexalith.Alpha": "awaiting confirmation"})
+            api.assert_not_called()
+            self.assertEqual(check_about([row]), {"Hexalith.Alpha": "unverified"})
+
     def test_r13_deduplicates_urls_before_lychee_and_formats_report_with_drift(self):
         shared_bad = "https://docs.example-hexalith.org/broken"
         shared_good = "https://docs.dapr.io/"
@@ -257,16 +287,20 @@ class LiveLinkCheckTests(unittest.TestCase):
         failed = BrokenLink("https://docs.dapr.io/", "404", (LinkSource(repo, "README.md", 3),))
         with (patch("live_link_check.run_lychee", return_value=([failed], "lychee 0.24.2")) as run,
               patch("live_link_check.check_pin_drift", return_value=[]) as drift,
+              patch("live_link_check.check_about", return_value={repo: "topics"}) as about,
               patch("live_link_check.update_pinned_issue", side_effect=OSError("issue failed")),
               redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err):
             self.assertEqual(main([*selection, "--dry-run", "--weekly", "--update-issue", "owner/repo"]), 0)
             run.assert_not_called()
             drift.assert_not_called()
+            about.assert_not_called()
             self.assertIn("across 1 repository", out.getvalue())
             self.assertEqual(main(selection), 1)
             self.assertIn("Broken destinations:** 1", out.getvalue())
             self.assertEqual(main([*selection, "--weekly"]), 0)
             self.assertEqual(drift.call_args.args[0], [repo])
+            self.assertEqual([row["name"] for row in about.call_args.args[0]], [repo])
+            self.assertIn("| Hexalith.Docs | topics |", out.getvalue())
             self.assertEqual(main([*selection, "--weekly", "--update-issue", "owner/repo"]), 1)
             self.assertIn("issue failed", err.getvalue())
             run.return_value = ([], "lychee 0.24.2")

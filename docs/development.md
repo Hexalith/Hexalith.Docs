@@ -58,7 +58,22 @@ python3 scripts/live_link_check.py --repo Hexalith.Commons
 python3 scripts/live_link_check.py --weekly --output <report-path>
 ```
 
-With `--repo`, a broken link exits 1. The weekly run reports broken links and default-branch drift without failing the job. Tool errors and failed issue updates exit 1 in either mode. The Monday workflow updates the job summary and looks through open issues by title before updating or creating the report.
+With `--repo`, a broken link exits 1. The weekly run reports broken links and default-branch drift without failing the job. It compares each GitHub About description with the confirmed sentence and checks for `hexalith` and the matching category topic (`hexalith-business-module` or `hexalith-technical-module`). An unavailable response stays unverified. Only a maintainer changes GitHub settings. Tool errors and failed issue updates exit 1 in either mode. The Monday workflow updates the job summary and looks through open issues by title before updating or creating the report.
+
+## Update the organization pages
+
+Work in a separate checkout of the organization’s public `.github` repository. The organization maintainer pins the direct Docs submodule and records the same full commit ID in `.github/docs-revision` after the security and Docs maintainers approve that revision for public links. A public branch tip alone cannot authorize an update. Leave nested submodules uninitialized.
+
+From the Docs root, substitute the path to your organization checkout for `../github`.
+
+```sh
+python3 scripts/render_organization.py --repo-path ../github --write
+python3 scripts/render_organization.py --repo-path ../github --check
+```
+
+The renderer reads the committed registry at the pin. It replaces only the text between the `hexalith-docs:begin` and `hexalith-docs:end` comments in `profile/README.md` and `CONTRIBUTING.md`. Both files need exactly one pair. Confirm every description and category before rendering. Add guide paths to the registry only when the guides exist. The read-only check fails on drift even when the shared documentation checker runs in warning mode.
+
+Review the changed sections and verify the destinations signed out. Keep the Platform trial link withheld until both agent trials qualify on the same candidate. Verify community defaults in a participating repository before moving local contributor guidance into each repository’s development guide.
 
 ## Add a check
 
@@ -83,7 +98,7 @@ python3 scripts/validate_registry.py --check-sources --forecast
 python3 scripts/validate_registry.py --check-sources --check-catalog --forecast
 ```
 
-You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/markdown_utils.py`, `scripts/check_output.py`, `scripts/calibrate_planning.py`, `scripts/live_link_check.py` and `scripts/verify_agent_rules.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
+You can preview local edits or use `--registry <path>` to try another registry. The forecast records the Docs commit in `docsRevision` and lists preview inputs in `previewInputs`. For the catalog check, the canonical registry, launch ledger, root README, overview and standard must each be regular files at that commit and match the local files byte for byte. The same check applies to `scripts/validate_registry.py`, `scripts/registry_sources.py`, `scripts/inventory.py`, `scripts/verify_published_readmes.py`, `scripts/verify_readme_samples.py`, `scripts/docs_paired_check.py`, `scripts/markdown_utils.py`, `scripts/check_output.py`, `scripts/calibrate_planning.py`, `scripts/live_link_check.py`, `scripts/render_organization.py` and `scripts/verify_agent_rules.py`. An alternate registry, a symlink or an untracked replacement fails the check even when Git reports a clean diff.
 
 Deliver validator changes in a separate commit before the maintainer records the owner decisions. Freeze the maintainer commit and run the combined source, catalog and forecast checks on that exact revision. Preview results help plan work and cannot establish publication approval.
 

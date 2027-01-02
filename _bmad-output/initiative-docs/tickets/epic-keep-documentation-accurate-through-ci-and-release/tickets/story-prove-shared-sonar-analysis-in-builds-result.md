@@ -5,8 +5,8 @@ status: blocked
 interactive: true
 review: "medium"
 baseline_revision: "dc42ce3b330d26add5066796d708c8e69dadf402"
-blocked_at: "2026-12-31"
-blocked_reason: "Policy and isolated Builds access approved. Await verification of the unique Builds project binding, exclusion of competing automatic analysis and provisioned isolated access."
+blocked_at: "2027-01-02"
+blocked_reason: "Free-plan OIDC authentication via reusable sonar.yml approved on 2027-01-02. Await live hexalith-a OIDC/binding/Automatic-Analysis verification and merged CiCd AD-7/10/12/14/20/21 amendments before Builds implementation."
 ---
 
 # Builds admission on 31 December 2026
@@ -69,3 +69,28 @@ parity passed. The pinned documentation checker
 returned identical findings on comparable local exports before and after
 the proposal change. Docs passed registry validation, the committed paired
 check and all 189 tests.
+
+## Free-plan authentication decision on 2 January 2027
+
+Because SonarQube Cloud Scoped Organization Tokens require Team/Enterprise
+plans, the maintainer confirmed [Option A — Secretless Analysis (GitHub Actions OIDC) via a dedicated reusable `sonar.yml` workflow](../decision-record-sonar-free-plan-auth/decision-record-sonar-free-plan-auth.md)
+on 2 January 2027 (and documented the dedicated technical account PAT only as
+a gated fallback, noting Free-plan `Members` org-wide issue/hotspot scope,
+the 5-member seat cap, and 60-day PAT inactivity deletion).
+
+- **Scope unchanged:** Builds qualification only (Story 2.11). Managed module
+  enrollment, registry `sonarKey` updates, and public badges stay withheld.
+- **Boundary preserved:** Keeping Sonar in a separate reusable
+  `Hexalith/Hexalith.Builds/.github/workflows/sonar.yml` workflow leaves
+  `ci.yml` permissions unchanged (preserving AD-18 nightly `bump-push` and
+  AD-14 hook isolation) and gives Story 2.12 a clean pinned caller contract.
+- **Remaining hold before implementation:**
+  1. Organization maintainer records live non-secret verification in `hexalith-a`
+     (unique `Hexalith_Hexalith.Builds` `main` binding, Automatic Analysis
+     disabled, *Secretless analysis for GitHub Actions* enabled, and Builds
+     project ephemeral token lifetime ≥ scan budget).
+  2. CiCd maintainer updates and merges the amended AD-7, AD-10, AD-12, AD-14,
+     AD-20, and AD-21 text in standalone `Hexalith.CiCd` (replacing the
+     organization-token wording on `docs/builds-sonar-qualification`).
+  3. All live R8 verification rows above remain `NOT VERIFIED` until Builds
+     implements, releases, and qualifies one trusted `main` scan.
